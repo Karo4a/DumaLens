@@ -81,7 +81,7 @@ Api.Models, *.Contracts — листовые проекты без зависи�
 
 **Web и Api — разные хосты и разные процессы.** Web общается с Api только по HTTP через типизированный NSwag-клиент (даже когда оба стоят на одной машине). Это жёсткая граница фронтенда и бэкенда: UI можно заменить (например, на WASM по образцу Specular.Portal), не трогая Api.
 
-Отличия от эталонов и их причины — §6 (ADR-1…ADR-13).
+Отличия от эталонов и их причины — §6 (ADR-1…ADR-16).
 
 ## 2. Стиль кода (DocumentGenerator master + Specular)
 
@@ -161,14 +161,21 @@ Vote 1──* DeputyVote *──1 Deputy
 Vote 1──* VoteFactionStats *──1 FactionPeriod
 Vote 1──* VoteTag *──1 Tag            (v1.1)
 Bill 1──* BillTag *──1 Tag            (v1.1)
-Bill 1──1 BillImportance              (v1.2)
-BillImportance 1──* ImportanceVote    (v1.2)
+Bill 1──* BillLegalBranch *──1 ClassifierCode? (v1.1; каждый уровень — строка)
+Bill 1──1 BillThematicBlock           (v1.1, nullable)
+Bill 1──1 BillOfficialAttributes      (v1.1)
+Bill 1──1 BillImportance              (v1.2, экспертная оценка)
+Bill 1──* ImportanceVote              (v1.2, резерв варианта B; PK BillId+UserId)
+User 1──* SavedQuery                  (v1.2)
+User 1──* Collection 1──* CollectionItem (v1.2)
+User 1──* AuditEntry                  (v1.1)
+User 1──* DataCorrection              (v1.1, исправления нормализации)
 User *──1 Role                        (база auth: одна роль на пользователя, как DG master)
 User 1──* RefreshToken                (ротация refresh-токенов)
 ImportQuarantine — журнал аномалий импорта
 ```
 
-### 3.2. Таблицы (MVP)
+### 3.2. Таблицы
 
 Общие поля аудита (`DbBaseEntity`): `Id` (GUID для справочников/пользовательских сущностей), `CreatedAt`, `UpdatedAt`, `DeletedAt` (soft-delete). Для потоковых данных (`DeputyVote`, `VoteFactionStats`) аудита/soft-delete нет (ADR-2: 45,6 млн строк, данные иммутабельны). `DeputyVotes` — составной PK (`VoteId`, `DeputyId`) из узких int-ключей, ссылающихся на `RowId` справочников (ADR-14); `VoteFactionStats` — суррогатный `bigint` identity, FK остаются GUID.
 
@@ -185,7 +192,29 @@ ImportQuarantine — журнал аномалий импорта
 | `VoteFactionStats` | `VoteId`, `FactionPeriodId`, `FactionId` (денормализация для фильтра по канону), `AcceptCount`, `DeclineCount`, `AbstainCount`, `NoneCount`, `MemberCount`, `VotedCount`, `AcceptPctMembers`, `DeclinePctMembers`, `AbstainPctMembers`, `NonePctMembers`, `AcceptPctVoted`, `DeclinePctVoted`, `AbstainPctVoted` (numeric(5,2), null при нулевом знаменателе; «не голосовал» — только база members) | PK (`VoteId`, `FactionPeriodId`); 7 индексов (`FactionId`, <процент>) — по одному на каждый результат/базу, используемый в фильтрах |
 | `ImportQuarantine` | `SourceFile`/`SourceUrl`, `SiteId`, `Reason`, `RawJson`, `CreatedAt` | индекс `CreatedAt` |
 
-Теги/рейтинги (v1.1/v1.2): `Tags` (slug unique, title, category, sentiment, description), `VoteTags`/`BillTags` (PK vote/bill+tag, source, status, assignedBy, createdAt), `TagRules` (tagId, pattern, field, enabled), `BillImportances` (billId PK, expertScore, publicScore, finalScore, votesCount), `ImportanceVotes` (PK bill+user, score 1–5).
+Официальные признаки (v1.1; импорт из СОЗД, не редакционные теги — [18-initial-tags.md](18-initial-tags.md)):
+
+| Таблица | Ключевые поля | Индексы |
+|---|---|---|
+| `ClassifierCodes` | `Code` (PK), `ParentCode`, `Level`, `Name`, `Source`, `Version` | PK `Code`; индекс `ParentCode` |
+| `BillLegalBranches` | `Id` (PK, GUID: ключ нужен, потому что `Code` nullable), `BillId`, `Code` (nullable), `RawLabel`, `TopCode` (nullable; первые три цифры `Code`), `Source`, `ImportedAt` | unique (`BillId`, `Code`) с фильтром `Code IS NOT NULL`; unique (`BillId`, `RawLabel`); индекс `Code`; индекс `TopCode` |
+| `BillThematicBlocks` | `BillId` (PK), `TopicId` (nullable; справочник шести значений), `TopicName` (как в карточке), `Source`, `ImportedAt` | PK `BillId`; индекс `TopicId` |
+| `BillOfficialAttributes` | `BillId` (PK), `Form`, `ResponsibleCommittee`, `ProfileCommittee`, `ProgramMembership`, `Source`, `ImportedAt` | PK `BillId` |
+
+Теги, важность и рабочее место (v1.1/v1.2; вариант A — [17-roles-design.md](17-roles-design.md)):
+
+| Таблица | Ключевые поля | Индексы |
+|---|---|---|
+| `Tags` | `Slug`, `Title`, `Aspect` (`instrument`/`subject`/`direction`; `assessment` зарезервирован), `Sentiment` (nullable; только для `assessment`), `Description`, `Status` тега (`active`/`merged`/`archived`), `MergedIntoTagId` | unique `Slug`; индекс `Aspect`; индекс `Status` |
+| `VoteTags` / `BillTags` | `VoteId`/`BillId`, `TagId`, `Status` (статус привязки: `pending`/`approved`/`rejected`), `Source`, `AssignedBy`, `Justification`, `MethodVersion`, `ReviewedBy`, `ReviewedAt` | PK (`VoteId`/`BillId`, `TagId`); индекс (`TagId`, `Status`) — по замеру |
+| `TagRules` | `TagId`, `Pattern`, `Field`, `Enabled`, `CreatedBy`, `LastRunAt` | индекс `TagId`; индекс `Enabled` |
+| `BillImportances` | `BillId` (PK), `ExpertScore`, `ExpertJustification`, `ExpertAssessedBy`, `ExpertAssessedAt`, `MethodologyVersion`; `PublicScore`/`FinalScore`/`VotesCount` — резерв (null) | PK `BillId`; индекс `ExpertScore` |
+| `ImportanceVotes` | `BillId`, `UserId`, `Score` 1–5 — резерв варианта B, в A не создаётся | PK (`BillId`, `UserId`) |
+| `AuditEntries` | `UserId`, `Role`, `Action`, `EntityType`, `EntityId`, `BeforeJson`, `AfterJson`, `Reason`, `CreatedAt` | индекс (`EntityType`, `EntityId`), `CreatedAt`; только добавление записей |
+| `SavedQueries` | `OwnerId`, `Name`, `QueryString`, аудит | индекс `OwnerId`; unique (`OwnerId`, `Name`) |
+| `Collections` | `OwnerId`, `Name`, `Description`, аудит | индекс `OwnerId`; unique (`OwnerId`, `Name`) |
+| `CollectionItems` | `CollectionId`, `ItemType` (`vote`/`bill`), `ItemKey` | unique (`CollectionId`, `ItemType`, `ItemKey`); индекс `CollectionId` |
+| `DataCorrections` | `EntityType`, `EntityId`, `Field`, `OldValue`, `NewValue`, `Reason`, `Status`, `CreatedBy`, `ReviewedBy` | индекс (`EntityType`, `EntityId`), `Status` |
 
 Пользователи и роли (база заложена на Э1, включена на Э9; подробно — [07-security.md](07-security.md), реализация — [13-e9-auth.md](13-e9-auth.md)):
 
@@ -216,6 +245,10 @@ AND EXISTS (SELECT 1 FROM "VoteFactionStats" s
 ```
 
 - Несколько условий — несколько EXISTS (И). Проценты предпосчитаны → фильтр не сканирует `DeputyVotes`.
+- Официальные признаки (v1.1): `EXISTS` по `BillLegalBranches` по `Code`; для кода верхнего уровня (`xxx.000.000`) — по `TopCode` (первые три цифры); `EXISTS` по `BillThematicBlocks` по `TopicId`; индексы (`Code`), (`TopCode`), (`TopicId`). Префиксный `LIKE` не используется: путь в карточке неполный, верхний раздел хранится вычисленным.
+- Теги (v1.1): `EXISTS` по `VoteTags` (своё голосование) или `BillTags` (через `Votes.BillId`, наследование) со статусом привязки `approved` и `Tags.Status = 'active'`; несколько slug — ИЛИ, `tagsMode=all` — И; `tagAspect` — дополнительное И. Прямой запрос обслуживает PK (`VoteId`/`BillId`, `TagId`); индекс (`TagId`, `Status`) вводится только по результату замера. Тональность — с аспектом `assessment` (вариант B).
+- Экспертная важность (v1.2): `JOIN BillImportances` по `BillId` для `minExpertImportance`; голосования без `BillId` в фильтр не попадают; сортировка `importanceDesc` — `ExpertScore DESC NULLS LAST`; индекс `ExpertScore`.
+- Сводка по разделам (`summary=legalBranch`): `GROUP BY TopCode` по отфильтрованной выборке без `LIMIT/OFFSET`; голосование учитывается в каждом разделе своей отрасли, поэтому сумма счётчиков может превышать `totalCount`.
 - Пагинация — `ORDER BY … LIMIT/OFFSET` с составным индексом под сортировку; при глубоких страницах — keyset (на этапе оптимизации, если p95 не достигает цели).
 
 ## 4. Парсер и импорт (компоненты)
@@ -224,6 +257,7 @@ AND EXISTS (SELECT 1 FROM "VoteFactionStats" s
 
 - `VotePageParser`: HTML → `ParsedVote` (id, title, datetime+смещение, список `ParsedDeputyVote`). Извлечение `deputiesData` — regex `deputiesData\s*=\s*(\[.*?\]);` (DOTALL) + `System.Text.Json`; ФИО — `sortName` (приоритет) либо очистка `name` (AngleSharp); id депутата — из `url` (`deputy=(\d+)`); маппинг `for/against/abstain/absent → accept/decline/abstain/none`.
 - `VoteListingParser`: HTML листинга → элементы (id, title, дата группы, время, итог «Принят/Отклонён», счёт За) + ссылки пагинации. AngleSharp.
+- `SozdBillParser`: HTML карточки СОЗД → `ParsedBillCard` (отрасль, тематический блок, форма, комитеты, примерная программа). Разбор паспортной таблицы по `span.opch_l_txt` / `div.opch_r`; сохраняет сырые метки и не подставляет коды; тесты на фикстурах: многоотраслевая карточка, текст без кода, отсутствие тематического блока, неполный путь (только лист), комитет с запятой в названии. `TopCode` вычисляется из кода (первые три цифры); у строк без кода он `null`.
 - `TitleNormalizer`: номер законопроекта (regex `№\s*(\d{4,7}-\d)`), стадия (словарь вариантов, §04), очистка HTML-сущностей/пробелов. Чистая функция, полностью покрыта тестами на реальных заголовках архива.
 - Валидация разбора: непустой title, дата в диапазоне созыва, известные коды результатов, число депутатов 0 или 430–460; нарушения → `ImportQuarantine`.
 
@@ -233,17 +267,19 @@ AND EXISTS (SELECT 1 FROM "VoteFactionStats" s
 - `crawl`: обход листингов созыва (`?convocation=…&page=N`, 20/стр), сбор итогов, очередь карточек (пропуск уже импортированных с `Source=site` и актуальным составом), пауза ≥ 0,5–1 с, backoff при 5xx (3 повторные попытки, затем классификация «id отсутствует» для устойчивых 500), журнал прогресса, возобновление. Порядок: сначала листинги всех созывов (итоги + обнаружение пробелов), затем карточки недостающих.
 - `verify`: пересчёт контрольных сумм (голосования/голоса депутатов по созывам, коды результатов) и сравнение с паспортом данных (02, §2.2) + отчёт о расхождениях и карантине.
 - `recalc-stats`: пересчёт `VoteFactionStats` из `DeputyVotes` (после карантина/исправлений).
+- `import-sozd`: обход карточек законопроектов, `SozdBillParser`, upsert официальных признаков по номеру; `--resume`, задержка, идемпотентность (повторный импорт не плодит строки), журнал; не смешивается с импортом голосований.
 
 ### 4.3. Хосты
 
 - **Api** (`DumaLens.Api`) — REST, только чтение данных голосований (MVP) + auth-эндпоинты и админ-операции (Э9+). Импорт в хосте не выполняется (НФТ-09): CLI запускается на сервере отдельно (вручную/планировщиком). Фоновый `IHostedService`-кроулер — опция v1.1 (конфигурируемое расписание), не MVP.
 - **Web** (`DumaLens.Web`) — Blazor Server-фронтенд, ходит в Api по HTTP через NSwag-клиент. Состояние авторизации — `ClientTokenStore` (ProtectedLocalStorage) + `UserState` + `AuthDelegatingHandler` (проброс access-токена, авто-refresh при 401) — механика DocumentGenerator.Web.
 
-### 4.4. Аутентификация, авторизация и роли (база)
+### 4.4. Аутентификация, авторизация и роли
 
 Полная спецификация — [07-security.md](07-security.md). Кратко:
 
 - **Роли**: Пользователь / Модератор / Администратор (`Role` enum + справочник `Roles`, seed). Иерархия прав; одна роль на пользователя (как DG master).
+- **Функционал ролей**: редакционный слой (теги, экспертная важность, исправления нормализации) — Модератор; личное рабочее место (сохранённые запросы, коллекции, экспорт) — Пользователь; аудит и операции — Администратор. Вариант A, без публичных оценок и социальных механик — [17-roles-design.md](17-roles-design.md).
 - **Аутентификация**: JWT access + refresh (HttpOnly-cookie для браузерного потока по образцу Specular; для Blazor Server — токен-стор на сервере, как DG). Пароли — **PBKDF2 + соль** (как оба эталона, но ≥ 100 000 итераций: в эталонах `MaximumIterations = 6` — это слабо, осознанное отступление, ADR-12).
 - **Отзыв сессий**: `SecurityStamp` пользователя в клеймах + проверка при refresh (Specular); refresh-токены хранятся в БД с ротацией.
 - **Авторизация**: `[Authorize(Roles = "Administrator")]` / политики иерархии на эндпоинтах Api; `AuthorizeView` в Web. Публичные эндпоинты поиска/карточек — `[AllowAnonymous]`.
@@ -269,11 +305,13 @@ AND EXISTS (SELECT 1 FROM "VoteFactionStats" s
 | ADR-7 | **Агрегаты предпосчитаны при импорте** (`VoteFactionStats`), а не считаются на лету | Требование p95 < 1 с по 120 тыс. голосований; пересчёт на лету сканировал бы 53 млн строк. Пересчёт — команда `recalc-stats` |
 | ADR-8 | **Канонические фракции + исторические периоды** вместо «фракция = site-id» | Site-id фракции меняется между созывами (СР: …25 → …27 → …29), названия меняются; фильтр «КПРФ» должен работать сквозь всю историю. Аналогично депутаты: один SiteId на человека между созывами |
 | ADR-9 | **Итог голосования — только факт с сайта**; расчётный итог не вычисляется на MVP | Требуемое большинство зависит от типа вопроса (226/300/450 голосов); без справочника типов расчёт был бы догадкой. Поле `ComputedOutcome` зарезервировано |
-| ADR-10 | **Теги/рейтинги — после MVP** (v1.1/v1.2); **база ролей и аутентификации — в MVP** (Э9), до тегов | Теги требуют модерации (роль Модератор), рейтинги — пользователей (роль Пользователь); поэтому auth-база вводится раньше, на Э9. Детальная проработка ролей — по мере появления функций (база закладывается заранее) |
+| ADR-10 | **Теги/рейтинги — после MVP** (v1.1/v1.2); **база ролей и аутентификации — в MVP** (Э9), до тегов | Теги требуют модерации (роль Модератор), рейтинги — пользователей (роль Пользователь); поэтому auth-база вводится раньше, на Э9. Функционал ролей — [17-roles-design.md](17-roles-design.md) (вариант A): редакционный слой и рабочее место исследователя; публичные оценки отложены |
 | ADR-11 | **Своя схема пользователей/ролей вместо ASP.NET Core Identity** — по обоим эталонам | Оба эталона используют собственные `User`/`Role`/refresh-сущности и PBKDF2; Identity тянет свою схему таблиц и cookie-конвейер, не нужный при JWT + NSwag-клиенте. База: одна роль на пользователя (DG master), иерархия прав — политиками |
 | ADR-12 | **PBKDF2-SHA256 + соль 32 байта, ≥ 100 000 итераций** | Алгоритм как в обоих эталонах (`SecurityHelper`, `Rfc2898DeriveBytes.Pbkdf2`), но в эталонах `MaximumIterations = 6` — криптографически слабо; итерации поднимаем до ≥ 100 тыс. (рекомендация OWASP). Осознанное отступление от эталона, фиксируется в ревью как принятое |
 | ADR-13 | **JWT access (JWS) + refresh с ротацией и SecurityStamp**; HttpOnly-cookie — для браузерных клиентов | Specular: refresh — JWT, cookie HttpOnly/Secure/SameSite, отзыв через SecurityStamp, JWS без шифрования (клиент читает клеймы). DG: refresh — запись в БД, защищённая DataProtection, один активный на пользователя, JWE-шифрование access. Берём гибрид: refresh-запись в БД (отзыв/ротация) + JWS-подпись access (без шифрования — Web читает клеймы); Blazor Server хранит токены в ProtectedLocalStorage (DG) |
 | ADR-14 | **Узкие int-ключи в `DeputyVotes` вместо GUID FK**: `VoteId`/`DeputyId` int, `FactionPeriodId` smallint?; `RowId` identity на `Votes`/`Deputies` (int) и `FactionPeriods` (smallint, в seed-данных фиксирован 1..N); GUID справочников остаются PK, FK через `HasPrincipalKey(RowId)` | Замер прототипа на полном архиве (45,6 млн голосов, verify 24/24): БД 8734→4277 MB (−51%), `DeputyVotes` 8229→3818 MB (heap −47,5%, PK −72,9%); вторичные индексы почти не уменьшаются — B-tree deduplication при малом числе уникальных ключей (2321 депутат / 60 периодов). COPY голосов 2,3× быстрее (107 с против 244 с). Цена: миграция `IntKeysDeputyVotes` пересоздаёт `DeputyVotes` (данные восстанавливаются реимпортом архива, `Deploy\transition-int-keys.cmd`); начальное заполнение периодов дополнительно фиксирует `RowId`. Уникальность `RowId` обеспечивается только альтернативным ключом (AK от `HasPrincipalKey`), без дублирующего уникального индекса: миграция `DropRowIdDuplicateIndexes` удаляет `IX_*_RowId`, FK опирается на индекс AK. Альтернативы (оставить GUID, сжатие `Votes`, native ENUM) отклонены |
+| ADR-15 | **Роли — редакционный слой над неизменяемыми данными, не социальный функционал** | Вариант A ([17-roles-design.md](17-roles-design.md)): Модератор ведёт теги, очередь, экспертную важность и исправления нормализации с аудитом; Пользователь получает личное рабочее место (сохранённые запросы, коллекции, экспорт); публичные оценки 1–5 и байесовский рейтинг отложены (вариант B). Альтернатива C (открытая регистрация, реакции, комментарии, профили) отклонена — меняет суть аналитического инструмента. Следствие: первичные данные и агрегаты не редактируются через роли; гость и Пользователь видят одинаковый аналитический результат; аннотации атрибутированы, версионированы и обратимы |
+| ADR-16 | **Официальные классификаторы СОЗД — отдельный слой признаков, не редакционные теги** | «Отрасль законодательства» и «Тематический блок» импортируются с источником, версией и сырой меткой; отрасль — многие ко многим, каждый уровень — строка, код может отсутствовать (`TopCode` вычисляется из кода), тематический блок — nullable. Официальные признаки не проходят `approve/reject` и не смешиваются с `Tags`; стартовый набор тегов — [18-initial-tags.md](18-initial-tags.md). Альтернатива «завести отрасли как теги» отклонена: дублирование, потеря иерархии и смешение источников |
 
 ## 7. Ревью и контроль качества
 
