@@ -21,6 +21,11 @@ public class VoteSearchResultModel
     public int PageSize { get; set; }
 
     /// <summary>
+    /// Сводка по разделам отрасли (пусто, если сводка не запрошена; сумма счётчиков может превышать totalCount)
+    /// </summary>
+    public IReadOnlyCollection<VoteBranchSummaryModel> BranchSummary { get; set; } = [];
+
+    /// <summary>
     /// Строки текущей страницы
     /// </summary>
     public IReadOnlyCollection<VoteSearchItemModel> Items { get; set; } = [];

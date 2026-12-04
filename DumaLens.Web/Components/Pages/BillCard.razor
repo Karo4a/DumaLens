@@ -25,6 +25,78 @@ else if (bill != null)
         </div>
     </div>
 
+    @if (bill.Classification != null
+        && (bill.Classification.LegalBranches is { Count: > 0 }
+            || bill.Classification.ThematicBlock != null
+            || !string.IsNullOrEmpty(bill.Classification.Form)
+            || !string.IsNullOrEmpty(bill.Classification.ResponsibleCommittee)
+            || !string.IsNullOrEmpty(bill.Classification.ProfileCommittee)
+            || !string.IsNullOrEmpty(bill.Classification.ProgramMembership)))
+    {
+        <div class="card card-section">
+            <div class="section-head">
+                <h2>Официальная классификация</h2>
+                @if (!string.IsNullOrEmpty(bill.Classification.Source))
+                {
+                    <span class="mini-legend">
+                        источник: @bill.Classification.Source@(bill.Classification.ImportedAt.HasValue ? " · импорт " + UiFormat.DateTimeLabel(bill.Classification.ImportedAt.Value) : "")
+                    </span>
+                }
+            </div>
+            @if (bill.Classification.LegalBranches is { Count: > 0 })
+            {
+                <div>
+                    <span class="mini-legend">Отрасль законодательства</span>
+                    <div class="mini-factions">
+                        @foreach (var branch in bill.Classification.LegalBranches)
+                        {
+                            @if (branch.Code == null)
+                            {
+                                <span class="chip">@branch.RawLabel</span>
+                            }
+                            else
+                            {
+                                <a class="chip" href="/search?legalBranch=@Uri.EscapeDataString(branch.Code)">@branch.Code — @branch.RawLabel</a>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+            @if (bill.Classification.ThematicBlock != null)
+            {
+                <div>
+                    <span class="mini-legend">Тематический блок</span>
+                    <div class="mini-factions">
+                        @if (bill.Classification.ThematicBlock.TopicId.HasValue)
+                        {
+                            <a class="chip" href="/search?thematicBlock=@bill.Classification.ThematicBlock.TopicId.Value">@bill.Classification.ThematicBlock.TopicName</a>
+                        }
+                        else
+                        {
+                            <span class="chip">@bill.Classification.ThematicBlock.TopicName</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(bill.Classification.Form))
+            {
+                <div><span class="mini-legend">Форма</span><div>@bill.Classification.Form</div></div>
+            }
+            @if (!string.IsNullOrEmpty(bill.Classification.ResponsibleCommittee))
+            {
+                <div><span class="mini-legend">Ответственный комитет</span><div>@bill.Classification.ResponsibleCommittee</div></div>
+            }
+            @if (!string.IsNullOrEmpty(bill.Classification.ProfileCommittee))
+            {
+                <div><span class="mini-legend">Профильный комитет</span><div>@bill.Classification.ProfileCommittee</div></div>
+            }
+            @if (!string.IsNullOrEmpty(bill.Classification.ProgramMembership))
+            {
+                <div><span class="mini-legend">Примерная программа</span><div>@bill.Classification.ProgramMembership</div></div>
+            }
+        </div>
+    }
+
     <div class="card-section card">
         <div class="section-head"><h2>Хронология голосований</h2></div>
         @if (bill.Votes.Count == 0)

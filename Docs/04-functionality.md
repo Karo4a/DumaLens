@@ -249,6 +249,7 @@ null при нулевом знаменателе; `NonePctVoted` не суще�
 | `GET /api/votes/{id}` | Карточка голосования: поля поиска (§5.1) + `stageRaw` и `acceptPercentSite` (null для архива), `source`, `deputyVoteGroups: [{ factionCode, factionTitle, deputies: [{ id, fullName, result }] }]`. Группировка по канонической фракции; депутаты без фракции — отдельная группа с `factionCode`/`factionTitle` = null, идёт последней. Если в созыве несколько периодов одной фракции (Е-ЕР/О-ЕР, III созыв), заголовок группы — название периода большинства депутатов, при равенстве — ordinal-сравнение (детерминированно). `404` — нет голосования |
 | `GET /api/bills/{number}` | `{ number, sozdUrl, classification: { legalBranches: [{ code, topCode, rawLabel }], thematicBlock: { topicId, topicName }, form, responsibleCommittee, profileCommittee, programMembership, source, importedAt }, votes: [{ id, votedAt, stage, outcome, factionPositions: [{ factionCode, factionTitle, acceptPctMembers, declinePctMembers, abstainPctMembers, nonePctMembers }] }] }` — официальные признаки и хронология голосований по дате. `404` — нет законопроекта |
 | `GET /api/bills?numberPart=500091` | `[{ number, sozdUrl }]` — автодополнение по части номера. `422` — пустой `numberPart` или длиннее 16 символов |
+| `GET /api/classifiers` | `{ legalBranches: [{ code, title }], thematicBlocks: [{ id, name }] }` — справочники для фильтров: двадцать разделов классификатора правовых актов и шесть тематических блоков; публичный |
 | `GET /api/factions` | `[{ code, title, periods }]` — канонические фракции с историческими периодами; `convocationStats` в списке пуст (сводка — только в карточке по коду) |
 | `GET /api/factions/{code}` | `{ code, title, periods: [{ convocation, siteId, title, dateFrom, dateTo }], convocationStats: [{ convocation, voteCount, avgAcceptPctMembers, avgDeclinePctMembers, avgAbstainPctMembers, avgNonePctMembers }] }` — средние проценты округлены до 2 знаков. `404` — нет фракции |
 | `GET /api/deputies/{id}` | `{ id, fullName, sortName, factions: [{ convocation, factionCode, factionTitle, periodTitle, dateFrom, dateTo }], totalVotes, acceptCount, declineCount, abstainCount, noneCount, participationPct }`. `participationPct` = (accept+decline+abstain)/totalVotes×100, null при totalVotes=0; личные счётчики — по всем голосованиям с участием депутата. `404` — нет депутата |
@@ -267,7 +268,7 @@ dumalens crawl --convocation 9
 dumalens verify [--report <файл>]
 dumalens recalc-stats
 dumalens normalize-titles
-dumalens import-sozd [--resume] [--delay-ms 500]
+dumalens import-sozd [--number <номера>] [--resume] [--delay-ms 500] [--workers N] [--max-cards N] [--base-url <url>] [--log <файл>] [--allow-disallowed-robots]
 dumalens create-admin --login <логин> --name <имя> [--email <почта>] [--password <пароль>]
 ```
 
@@ -290,7 +291,7 @@ dumalens create-admin --login <логин> --name <имя> [--email <почта>
 
 Функционал ролей — [17-roles-design.md](17-roles-design.md) (вариант A). Контракты уточняются на этапе; ниже — проектные эндпоинты.
 
-- Официальные признаки — поле `classification` в `GET /api/bills/{number}` (отдельного эндпоинта нет); импорт — CLI `import-sozd`.
+- Официальные признаки — реализованы в Э11.0: поле `classification` в `GET /api/bills/{number}`, справочники фильтров — `GET /api/classifiers`, фильтры `legalBranch`/`thematicBlock` и `summary=legalBranch` — §5.1; импорт — CLI `import-sozd` (robots.txt источника соблюдается; обход при запрете — только явный флаг `--allow-disallowed-robots` при разрешении оператора источника).
 - Поиск: `tags` (повторяемый slug, не более 10; ИЛИ по умолчанию, `tagsMode=all` — все перечисленные), `tagAspect` (дополнительное И), `legalBranch` (код; верхний уровень — по `TopCode`), `thematicBlock` (`TopicId`), `minExpertImportance`, `summary=legalBranch` (сводка по разделам); сортировка `importanceDesc`. Фильтр по тональности появится вместе с аспектом `assessment` (вариант B).
 - Теги: `GET /api/tags` — только `active`-теги, у которых есть хотя бы одна привязка `approved`, счётчики `billCount`/`voteCount` считаются с наследованием от законопроекта; `POST/PUT /api/tags`, `POST /api/tags/{id}/merge|archive`, `POST /api/votes/{id}/tags`, `POST /api/bills/{number}/tags`, `GET/POST/PUT /api/tag-rules`, `POST /api/tag-rules/apply`.
 - Модерация: `GET /api/moderation/tags`, `POST /api/moderation/tags/{id}/approve|reject`, `GET /api/moderation/quarantine`, `POST /api/moderation/quarantine/{id}/resolve`, `PUT /api/moderation/votes/{id}/stage`, `PUT /api/moderation/votes/{id}/bill`, `PUT /api/moderation/votes/{id}/title`.

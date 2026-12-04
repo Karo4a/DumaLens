@@ -99,6 +99,8 @@ select.ctl option { background:var(--surface); color:var(--text); }
 .result-title:hover { color:var(--accent); }
 .result-meta { display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:9px; }
 .chip { background:var(--bg); border:1px solid var(--border-soft); color:var(--muted); border-radius:5px; padding:2px 8px; font-size:12.5px; }
+button.chip { font:inherit; cursor:pointer; }
+button.chip:hover { border-color:var(--accent); color:var(--text); }
 .result-date { color:var(--muted); font-size:13px; margin-left:auto; }
 .mini-factions { display:flex; gap:14px; flex-wrap:wrap; align-items:baseline; }
 .mini-legend { color:var(--muted); font-size:12px; font-weight:600; }

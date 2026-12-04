@@ -646,6 +646,82 @@ public sealed class VoteSearchServiceTests : DumaLensContextInMemory
     }
 
     /// <summary>
+    /// Фильтр по отрасли доходит до репозитория: код верхнего уровня возвращает голосования раздела
+    /// </summary>
+    [Fact]
+    public async Task SearchLegalBranchShouldFilterByTopSection()
+    {
+        var convocation = await seed.GetOrAddConvocation(8);
+        var billA = await seed.GetOrAddBill("200001-8");
+        var billB = await seed.GetOrAddBill("200002-8");
+        await seed.AddLegalBranch(billA, "180.020.040", "180", "Статус судей в Российской Федерации");
+        await seed.AddLegalBranch(billB, "030.000.000", "030", "Гражданское право");
+        var judicial = await seed.AddVote(convocation, "Судьи", MoscowTime(2024, 5, 10, 12, 0, 3), bill: billA);
+        await seed.AddVote(convocation, "Гражданское", MoscowTime(2024, 5, 11, 12, 0, 3), bill: billB);
+
+        var result = await service.Search(new VoteSearchQueryModel { LegalBranch = " 180.000.000 " }, CancellationToken.None);
+
+        result.TotalCount.Should().Be(1);
+        result.Items.Single().Id.Should().Be(judicial.Id);
+    }
+
+    /// <summary>
+    /// Сводка по разделам отрасли возвращается при summary=legalBranch и содержит названия разделов
+    /// </summary>
+    [Fact]
+    public async Task SearchSummaryLegalBranchShouldReturnSectionsWithTitles()
+    {
+        var convocation = await seed.GetOrAddConvocation(8);
+        await seed.GetOrAddClassifierCode("080.000.000", "Финансы");
+        var bill = await seed.GetOrAddBill("200003-8");
+        await seed.AddLegalBranch(bill, "080.000.000", "080", "Финансы");
+        await seed.AddVote(convocation, "Бюджет", MoscowTime(2024, 5, 10, 12, 0, 3), bill: bill);
+
+        var result = await service.Search(new VoteSearchQueryModel { Summary = "legalBranch" }, CancellationToken.None);
+
+        result.BranchSummary.Should().ContainSingle();
+        result.BranchSummary.Single().TopCode.Should().Be("080");
+        result.BranchSummary.Single().Title.Should().Be("Финансы");
+        result.BranchSummary.Single().Count.Should().Be(1);
+    }
+
+    /// <summary>
+    /// Некорректный код отрасли, неизвестный тематический блок и неизвестная сводка — ошибка валидации
+    /// </summary>
+    [Theory]
+    [InlineData("030")]
+    [InlineData("030.00.000")]
+    [InlineData("abc.def.ghi")]
+    public async Task SearchInvalidLegalBranchShouldThrowValidationException(string code)
+    {
+        var act = () => service.Search(new VoteSearchQueryModel { LegalBranch = code }, CancellationToken.None);
+
+        await act.Should().ThrowAsync<DumaLensValidationException>();
+    }
+
+    /// <summary>
+    /// Идентификатор тематического блока вне справочника 62698–62703 отклоняется валидацией
+    /// </summary>
+    [Fact]
+    public async Task SearchInvalidThematicBlockShouldThrowValidationException()
+    {
+        var act = () => service.Search(new VoteSearchQueryModel { ThematicBlock = 1 }, CancellationToken.None);
+
+        await act.Should().ThrowAsync<DumaLensValidationException>();
+    }
+
+    /// <summary>
+    /// Неизвестный токен сводки отклоняется валидацией
+    /// </summary>
+    [Fact]
+    public async Task SearchUnknownSummaryTokenShouldThrowValidationException()
+    {
+        var act = () => service.Search(new VoteSearchQueryModel { Summary = "tags" }, CancellationToken.None);
+
+        await act.Should().ThrowAsync<DumaLensValidationException>();
+    }
+
+    /// <summary>
     /// Создаёт фракцию и её период в созыве (историческое название периода — опционально)
     /// </summary>
     private async Task<(Entities.Faction Faction, Entities.FactionPeriod Period)> SeedFaction(string code, string title, Entities.Convocation convocation, string? periodTitle = null)

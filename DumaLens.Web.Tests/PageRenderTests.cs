@@ -13,7 +13,9 @@ public class PageRenderTests
 {
     private static async Task<string> GetHtml(WebTestFactory factory, string url)
     {
-        var html = await factory.CreateClient().GetStringAsync(url);
+        var response = await factory.CreateClient().GetAsync(url);
+        var html = await response.Content.ReadAsStringAsync();
+        response.IsSuccessStatusCode.Should().BeTrue($"HTTP {(int)response.StatusCode} для {url}: {html}");
         return WebUtility.HtmlDecode(html);
     }
 
@@ -21,6 +23,7 @@ public class PageRenderTests
     {
         factory.Factions.Setup(f => f.GetAllAsync()).ReturnsAsync(TestData.Factions());
         factory.Convocations.Setup(c => c.GetAllAsync()).ReturnsAsync(TestData.Convocations());
+        factory.Classifiers.Setup(c => c.GetCatalogAsync()).ReturnsAsync(TestData.ClassifierCatalog());
     }
 
     private static void SetupSearch(WebTestFactory factory)
@@ -28,7 +31,7 @@ public class PageRenderTests
         factory.Votes
             .Setup(v => v.SearchWithConditionsAsync(
                 It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string?>(),
                 It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<IEnumerable<FactionConditionRequestApiModel>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(TestData.SearchResultS2());
     }
@@ -64,7 +67,7 @@ public class PageRenderTests
         html.Should().Contain("223");
         factory.Votes.Verify(v => v.SearchWithConditionsAsync(
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<int?>(), It.IsAny<int?>(),
             It.Is<IEnumerable<FactionConditionRequestApiModel>?>(c => c != null && MatchesS2(c)),
             It.IsAny<CancellationToken>()), Times.Once);
@@ -82,7 +85,7 @@ public class PageRenderTests
 
         html.Should().Contain("Найдено");
         factory.Votes.Verify(v => v.SearchWithConditionsAsync(
-            "алкоголь", 8, null, null, null, null, null, "dateDesc", 1, 20, null, It.IsAny<CancellationToken>()), Times.Once);
+            "алкоголь", 8, null, null, null, null, null, null, null, null, "dateDesc", 1, 20, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -197,7 +200,7 @@ public class PageRenderTests
         html.Should().Contain("Найдено");
         factory.Votes.Verify(v => v.SearchWithConditionsAsync(
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<int?>(), It.IsAny<int?>(), null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -212,7 +215,7 @@ public class PageRenderTests
         html.Should().Contain("Найдено");
         factory.Votes.Verify(v => v.SearchWithConditionsAsync(
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<int?>(), It.IsAny<int?>(),
             It.Is<IEnumerable<FactionConditionRequestApiModel>?>(c => c != null && c.Count() == 10),
             It.IsAny<CancellationToken>()), Times.Once);
@@ -260,7 +263,7 @@ public class PageRenderTests
         factory.Votes
             .Setup(v => v.SearchWithConditionsAsync(
                 It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string?>(),
                 It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<IEnumerable<FactionConditionRequestApiModel>?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TaskCanceledException("таймаут"));
         var html = await GetHtml(factory, "/search?q=" + Uri.EscapeDataString("алкоголь"));
@@ -288,5 +291,37 @@ public class PageRenderTests
             && list[0].Threshold == 70 && list[0].Basis == "members"
             && list[1].Faction == "KPRF" && list[1].Result == "decline" && list[1].Operator == "gte"
             && list[1].Threshold == 50 && list[1].Basis == "members";
+    }
+
+    [Fact]
+    public async Task Search_ByOfficialFiltersAndSummary_PassesThemToClient()
+    {
+        using var factory = new WebTestFactory();
+        SetupReferences(factory);
+        SetupSearch(factory);
+
+        var html = await GetHtml(factory, "/search?legalBranch=090.000.000&thematicBlock=62699&summary=legalBranch");
+
+        html.Should().Contain("Сводка по разделам отрасли");
+        html.Should().Contain("Хозяйственная деятельность");
+        factory.Votes.Verify(v => v.SearchWithConditionsAsync(
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), "090.000.000", 62699, "legalBranch",
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<IEnumerable<FactionConditionRequestApiModel>?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task BillCard_RendersOfficialClassification()
+    {
+        using var factory = new WebTestFactory();
+        factory.Bills.Setup(b => b.GetCardAsync("500091-8")).ReturnsAsync(TestData.Bill500091());
+
+        var html = await GetHtml(factory, "/bills/500091-8");
+
+        html.Should().Contain("Официальная классификация");
+        html.Should().Contain("Хозяйственная деятельность");
+        html.Should().Contain("Экономическая политика");
+        html.Should().Contain("Федеральный закон");
+        html.Should().Contain("Комитет Государственной Думы по экономической политике");
     }
 }

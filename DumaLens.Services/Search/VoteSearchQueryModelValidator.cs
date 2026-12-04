@@ -3,13 +3,14 @@ using DumaLens.Entities.ValidationConstants;
 using DumaLens.Repositories.Contracts.Enums;
 using DumaLens.Services.Contracts.Models;
 using FluentValidation;
+using System.Text.RegularExpressions;
 
 namespace DumaLens.Services.Search;
 
 /// <summary>
 /// Валидатор запроса поиска голосований (ФТ-20–ФТ-24, контракт 04-functionality.md §3)
 /// </summary>
-public class VoteSearchQueryModelValidator : AbstractValidator<VoteSearchQueryModel>
+public partial class VoteSearchQueryModelValidator : AbstractValidator<VoteSearchQueryModel>
 {
     /// <summary>
     /// Конструктор
@@ -30,6 +31,21 @@ public class VoteSearchQueryModelValidator : AbstractValidator<VoteSearchQueryMo
             .MaximumLength(BillValidationConstants.NumberMaxLength)
             .When(x => x.BillNumber != null)
             .WithMessage($"Длина номера законопроекта не должна превышать {BillValidationConstants.NumberMaxLength} символов");
+
+        RuleFor(x => x.LegalBranch)
+            .Must(code => LegalBranchCodeRegex().IsMatch((code ?? string.Empty).Trim()))
+            .When(x => !string.IsNullOrEmpty(x.LegalBranch))
+            .WithMessage("Код отрасли законодательства должен иметь вид 030.000.000");
+
+        RuleFor(x => x.ThematicBlock)
+            .InclusiveBetween(BillOfficialValidationConstants.TopicIdMin, BillOfficialValidationConstants.TopicIdMax)
+            .When(x => x.ThematicBlock.HasValue)
+            .WithMessage($"Идентификатор тематического блока должен быть в диапазоне от {BillOfficialValidationConstants.TopicIdMin} до {BillOfficialValidationConstants.TopicIdMax}");
+
+        RuleFor(x => x.Summary)
+            .Must(summary => string.Equals(summary, VoteSearchService.LegalBranchSummaryToken, StringComparison.OrdinalIgnoreCase))
+            .When(x => x.Summary != null)
+            .WithMessage("Неизвестная сводка. Допустимо: legalBranch");
 
         RuleFor(x => x.Stage)
             .Must(stage => SearchTokenParser.ParseStage(stage) != null)
@@ -75,6 +91,12 @@ public class VoteSearchQueryModelValidator : AbstractValidator<VoteSearchQueryMo
         RuleForEach(x => x.FactionConditions)
             .SetValidator(new FactionConditionQueryModelValidator());
     }
+
+    /// <summary>
+    /// Формат кода классификатора правовых актов: три группы по три цифры
+    /// </summary>
+    [GeneratedRegex(@"^\d{3}\.\d{3}\.\d{3}$")]
+    private static partial Regex LegalBranchCodeRegex();
 }
 
 /// <summary>

@@ -26,6 +26,9 @@ public partial class Search : ComponentBase, IDisposable
     private IConvocationsClient Convocations { get; set; } = default!;
 
     [Inject]
+    private IClassifiersClient Classifiers { get; set; } = default!;
+
+    [Inject]
     private NavigationManager Nav { get; set; } = default!;
 
     [Inject]
@@ -33,6 +36,8 @@ public partial class Search : ComponentBase, IDisposable
 
     private IReadOnlyList<FactionApiModel> factions = [];
     private IReadOnlyList<ConvocationApiModel> convocations = [];
+    private IReadOnlyList<ClassifierSectionApiModel> legalBranches = [];
+    private IReadOnlyList<ThematicBlockApiModel> thematicBlocks = [];
     private List<FactionConditionUi> conditions = [];
 
     private string q = string.Empty;
@@ -42,6 +47,9 @@ public partial class Search : ComponentBase, IDisposable
     private string billNumber = string.Empty;
     private string stage = string.Empty;
     private string outcome = string.Empty;
+    private string legalBranch = string.Empty;
+    private int? thematicBlock;
+    private bool summaryBranch;
     private string sort = "dateDesc";
     private int page = 1;
 
@@ -89,6 +97,28 @@ public partial class Search : ComponentBase, IDisposable
         catch (TaskCanceledException)
         {
             convocations = [];
+        }
+
+        try
+        {
+            var catalog = await Classifiers.GetCatalogAsync();
+            legalBranches = catalog.LegalBranches.ToList();
+            thematicBlocks = catalog.ThematicBlocks.ToList();
+        }
+        catch (ApiException)
+        {
+            legalBranches = [];
+            thematicBlocks = [];
+        }
+        catch (HttpRequestException)
+        {
+            legalBranches = [];
+            thematicBlocks = [];
+        }
+        catch (TaskCanceledException)
+        {
+            legalBranches = [];
+            thematicBlocks = [];
         }
     }
 
@@ -163,10 +193,23 @@ public partial class Search : ComponentBase, IDisposable
         billNumber = string.Empty;
         stage = string.Empty;
         outcome = string.Empty;
+        legalBranch = string.Empty;
+        thematicBlock = null;
+        summaryBranch = false;
         sort = "dateDesc";
         page = 1;
         conditions = [];
         Nav.NavigateTo("/search");
+    }
+
+    /// <summary>
+    /// Клик по разделу сводки добавляет фильтр по отрасли, сохраняя остальные условия
+    /// </summary>
+    private void FilterByBranch(string topCode)
+    {
+        legalBranch = topCode + ".000.000";
+        page = 1;
+        Nav.NavigateTo(BuildUrl());
     }
 
     private async Task OnPageChanged(int newPage)
@@ -202,6 +245,9 @@ public partial class Search : ComponentBase, IDisposable
                 NullIfEmpty(billNumber),
                 NullIfEmpty(stage),
                 NullIfEmpty(outcome),
+                NullIfEmpty(legalBranch),
+                thematicBlock,
+                summaryBranch ? "legalBranch" : null,
                 sort,
                 page,
                 DefaultPageSize,
@@ -271,6 +317,9 @@ public partial class Search : ComponentBase, IDisposable
         billNumber = Get(map, "billNumber");
         stage = Get(map, "stage");
         outcome = Get(map, "outcome");
+        legalBranch = Get(map, "legalBranch");
+        thematicBlock = int.TryParse(Get(map, "thematicBlock"), CultureInfo.InvariantCulture, out var topic) ? topic : null;
+        summaryBranch = string.Equals(Get(map, "summary"), "legalBranch", StringComparison.OrdinalIgnoreCase);
         sort = string.IsNullOrEmpty(Get(map, "sort")) ? "dateDesc" : Get(map, "sort");
         page = int.TryParse(Get(map, "page"), out var p) && p > 0 ? p : 1;
 
@@ -365,6 +414,21 @@ public partial class Search : ComponentBase, IDisposable
         if (!string.IsNullOrEmpty(outcome))
         {
             parameters["outcome"] = outcome;
+        }
+
+        if (!string.IsNullOrEmpty(legalBranch))
+        {
+            parameters["legalBranch"] = legalBranch;
+        }
+
+        if (thematicBlock.HasValue)
+        {
+            parameters["thematicBlock"] = thematicBlock.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (summaryBranch)
+        {
+            parameters["summary"] = "legalBranch";
         }
 
         if (sort != "dateDesc")

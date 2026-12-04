@@ -52,6 +52,22 @@ public class VoteSearchQueryModel
     public bool? HasResults { get; set; }
 
     /// <summary>
+    /// Код отрасли законодательства (полный код, например 030.000.000); null — без фильтра
+    /// </summary>
+    /// <remarks>Код верхнего уровня фильтрует по вычисленному разделу (TopCode)</remarks>
+    public string? LegalBranch { get; set; }
+
+    /// <summary>
+    /// Идентификатор тематического блока из справочника API Госдумы; null — без фильтра
+    /// </summary>
+    public int? ThematicBlock { get; set; }
+
+    /// <summary>
+    /// Сводка по разделам отрасли (единственный поддерживаемый токен — legalBranch); null — без сводки
+    /// </summary>
+    public string? Summary { get; set; }
+
+    /// <summary>
     /// Сортировка (dateDesc/dateAsc/relevance/acceptCountDesc); null — dateDesc
     /// </summary>
     public string? Sort { get; set; }

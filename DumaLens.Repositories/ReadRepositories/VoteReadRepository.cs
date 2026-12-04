@@ -59,6 +59,26 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
         {
             query = query.Where(x => x.HasResults == hasResults);
         }
+        // Официальные признаки (v1.1): код верхнего уровня фильтрует по вычисленному TopCode,
+        // остальные — точным кодом (путь в карточке бывает неполным, префиксный LIKE не используется)
+        var branches = reader.Read<BillLegalBranch>().NotDeletedAt();
+        if (spec.LegalBranch is { Length: > 0 } legalBranch)
+        {
+            if (legalBranch.EndsWith(".000.000", StringComparison.Ordinal))
+            {
+                var topCode = legalBranch[..3];
+                query = query.Where(x => branches.Any(b => b.BillId == x.BillId && b.TopCode == topCode));
+            }
+            else
+            {
+                query = query.Where(x => branches.Any(b => b.BillId == x.BillId && b.Code == legalBranch));
+            }
+        }
+        if (spec.ThematicBlockId is { } topicId)
+        {
+            var blocks = reader.Read<BillThematicBlock>();
+            query = query.Where(x => blocks.Any(b => b.BillId == x.BillId && b.TopicId == topicId));
+        }
         // Дата голосования — московская: сравниваем мгновенное время, сдвинутое на историческое смещение,
         // с границами суток (точное включение обеих границ независимо от смещения +03:00/+04:00)
         if (spec.DateFrom is { } dateFrom)
@@ -77,6 +97,9 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
             query = ApplyFactionCondition(query, stats, condition);
         }
         var totalCount = await query.CountAsync(cancellationToken);
+        var branchSummary = spec.SummaryTopLevelBranch
+            ? await BuildBranchSummary(query, branches, cancellationToken)
+            : [];
         var items = await ApplySort(query, spec.Sort, tsQueryText)
             .Skip((spec.Page - 1) * spec.PageSize)
             .Take(spec.PageSize)
@@ -105,7 +128,50 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
             Page = spec.Page,
             PageSize = spec.PageSize,
             Items = items,
+            BranchSummary = branchSummary,
         };
+    }
+
+    /// <summary>
+    /// Строит сводку по разделам отрасли: число голосований в каждом разделе отфильтрованной выборки
+    /// </summary>
+    /// <remarks>
+    /// Голосование учитывается в каждом разделе своей отрасли (у законопроекта их может быть несколько),
+    /// поэтому сумма счётчиков может превышать общее число голосований. Учитываются только голосования
+    /// с законопроектом и строки с вычисленным TopCode; названия разделов берутся из справочника классификатора.
+    /// </remarks>
+    private async Task<IReadOnlyCollection<VoteBranchSummaryDbModel>> BuildBranchSummary(
+        IQueryable<Vote> query,
+        IQueryable<BillLegalBranch> branches,
+        CancellationToken cancellationToken)
+    {
+        var rows = await (from vote in query
+                          join branch in branches on vote.BillId equals (Guid?)branch.BillId
+                          where branch.TopCode != null
+                          group vote by branch.TopCode into grouped
+                          select new
+                          {
+                              TopCode = grouped.Key!,
+                              Count = grouped.Select(x => x.Id).Distinct().Count(),
+                          })
+            .OrderBy(x => x.TopCode)
+            .ToListAsync(cancellationToken);
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+        var sectionCodes = rows.Select(x => x.TopCode + ".000.000").ToList();
+        var titles = await reader.Read<ClassifierCode>()
+            .Where(x => sectionCodes.Contains(x.Code))
+            .ToDictionaryAsync(x => x.Code, x => x.Name, cancellationToken);
+        return rows
+            .Select(row => new VoteBranchSummaryDbModel
+            {
+                TopCode = row.TopCode,
+                Title = titles.TryGetValue(row.TopCode + ".000.000", out var title) ? title : string.Empty,
+                Count = row.Count,
+            })
+            .ToList();
     }
 
     /// <summary>

@@ -24,4 +24,9 @@ public class VoteSearchResultApiModel
     /// Голосования на странице
     /// </summary>
     public IReadOnlyCollection<VoteApiModel> Items { get; set; } = [];
+
+    /// <summary>
+    /// Сводка по разделам отрасли (пусто, если сводка не запрошена)
+    /// </summary>
+    public IReadOnlyCollection<VoteBranchSummaryApiModel> BranchSummary { get; set; } = [];
 }

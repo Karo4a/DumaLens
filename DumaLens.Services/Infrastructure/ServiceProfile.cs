@@ -16,6 +16,7 @@ public class ServiceProfile : Profile
     public ServiceProfile()
     {
         CreateMap<VoteSearchPageDbModel, VoteSearchResultModel>();
+        CreateMap<VoteBranchSummaryDbModel, VoteBranchSummaryModel>();
         CreateMap<VoteSearchDbModel, VoteSearchItemModel>()
             .ForMember(destination => destination.Convocation, option => option.MapFrom(source => source.ConvocationNumber))
             .ForMember(destination => destination.VotedAt, option => option.MapFrom(source => source.VotedAt.ToOffset(TimeSpan.FromMinutes(source.UtcOffsetMinutes))));
@@ -25,7 +26,8 @@ public class ServiceProfile : Profile
             .ForMember(destination => destination.DeputyVoteGroups, option => option.Ignore());
         CreateMap<DeputyVoteDbModel, DeputyVoteItemModel>();
         CreateMap<BillDetailsDbModel, BillCardModel>()
-            .ForMember(destination => destination.SozdUrl, option => option.MapFrom(source => Bill.SozdUrlPrefix + source.Number));
+            .ForMember(destination => destination.SozdUrl, option => option.MapFrom(source => Bill.SozdUrlPrefix + source.Number))
+            .ForMember(destination => destination.Classification, option => option.Ignore());
         CreateMap<BillVoteDbModel, BillVoteModel>()
             .ForMember(destination => destination.VotedAt, option => option.MapFrom(source => source.VotedAt.ToOffset(TimeSpan.FromMinutes(source.UtcOffsetMinutes))));
         CreateMap<BillFactionPositionDbModel, BillFactionPositionModel>();

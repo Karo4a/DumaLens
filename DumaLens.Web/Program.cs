@@ -55,6 +55,8 @@ public partial class Program
             new ConvocationsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
         builder.Services.AddScoped<IStatsClient>(sp =>
             new StatsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+        builder.Services.AddScoped<IClassifiersClient>(sp =>
+            new ClassifiersClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
 
         var app = builder.Build();
         if (!app.Environment.IsDevelopment())

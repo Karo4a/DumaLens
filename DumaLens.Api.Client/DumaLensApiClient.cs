@@ -771,7 +771,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -783,7 +783,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -1176,7 +1176,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -1188,7 +1188,275 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
+            {
+                return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
+            }
+            else if (value is byte[])
+            {
+                return System.Convert.ToBase64String((byte[]) value);
+            }
+            else if (value is string[])
+            {
+                return string.Join(",", (string[])value);
+            }
+            else if (value.GetType().IsArray)
+            {
+                var valueArray = (System.Array)value;
+                var valueTextArray = new string[valueArray.Length];
+                for (var i = 0; i < valueArray.Length; i++)
+                {
+                    valueTextArray[i] = ConvertToString(valueArray.GetValue(i), cultureInfo);
+                }
+                return string.Join(",", valueTextArray);
+            }
+
+            var result = System.Convert.ToString(value, cultureInfo);
+            return result == null ? "" : result;
+        }
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial interface IClassifiersClient
+    {
+        /// <summary>
+        /// Справочники для фильтров: двадцать разделов отрасли законодательства и шесть тематических блоков
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<ClassifierCatalogApiModel> GetCatalogAsync();
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Справочники для фильтров: двадцать разделов отрасли законодательства и шесть тематических блоков
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<ClassifierCatalogApiModel> GetCatalogAsync(System.Threading.CancellationToken cancellationToken);
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ClassifiersClient : IClassifiersClient
+    {
+        #pragma warning disable 8618
+        private string _baseUrl;
+        #pragma warning restore 8618
+
+        private System.Net.Http.HttpClient _httpClient;
+        private static System.Lazy<System.Text.Json.JsonSerializerOptions> _settings = new System.Lazy<System.Text.Json.JsonSerializerOptions>(CreateSerializerSettings, true);
+        private System.Text.Json.JsonSerializerOptions _instanceSettings;
+
+    #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
+        public ClassifiersClient(string baseUrl, System.Net.Http.HttpClient httpClient)
+    #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
+        {
+            _baseUrl = (string.IsNullOrEmpty(baseUrl) || baseUrl.EndsWith("/"))
+                ? baseUrl
+                : baseUrl + "/";
+            _httpClient = httpClient;
+            Initialize();
+        }
+
+        private static System.Text.Json.JsonSerializerOptions CreateSerializerSettings()
+        {
+            var settings = new System.Text.Json.JsonSerializerOptions();
+            UpdateJsonSerializerSettings(settings);
+            return settings;
+        }
+
+        protected System.Text.Json.JsonSerializerOptions JsonSerializerSettings { get { return _instanceSettings ?? _settings.Value; } }
+
+        static partial void UpdateJsonSerializerSettings(System.Text.Json.JsonSerializerOptions settings);
+
+        partial void Initialize();
+
+        /// <summary>
+        /// Справочники для фильтров: двадцать разделов отрасли законодательства и шесть тематических блоков
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<ClassifierCatalogApiModel> GetCatalogAsync()
+        {
+            return GetCatalogAsync(System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Справочники для фильтров: двадцать разделов отрасли законодательства и шесть тематических блоков
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<ClassifierCatalogApiModel> GetCatalogAsync(System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "api/Classifiers"
+                    urlBuilder_.Append("api/Classifiers");
+
+                    await PrepareRequestAsync(client_, request_, urlBuilder_, cancellationToken).ConfigureAwait(false);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    await PrepareRequestAsync(client_, request_, url_, cancellationToken).ConfigureAwait(false);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        await ProcessResponseAsync(client_, response_, cancellationToken).ConfigureAwait(false);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ClassifierCatalogApiModel>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        protected struct ObjectResponseResult<T>
+        {
+            public ObjectResponseResult(T responseObject, string responseText)
+            {
+                this.Object = responseObject;
+                this.Text = responseText;
+            }
+
+            public T Object { get; }
+
+            public string Text { get; }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static System.Threading.Tasks.Task<string> ReadAsStringAsync(System.Net.Http.HttpContent content, System.Threading.CancellationToken cancellationToken)
+        {
+    #if NET5_0_OR_GREATER
+            return content.ReadAsStringAsync(cancellationToken);
+    #else
+            return content.ReadAsStringAsync();
+    #endif
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static System.Threading.Tasks.Task<System.IO.Stream> ReadAsStreamAsync(System.Net.Http.HttpContent content, System.Threading.CancellationToken cancellationToken)
+        {
+    #if NET5_0_OR_GREATER
+            return content.ReadAsStreamAsync(cancellationToken);
+    #else
+            return content.ReadAsStreamAsync();
+    #endif
+        }
+
+        public bool ReadResponseAsString { get; set; }
+
+        protected virtual async System.Threading.Tasks.Task<ObjectResponseResult<T>> ReadObjectResponseAsync<T>(System.Net.Http.HttpResponseMessage response, System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IEnumerable<string>> headers, System.Threading.CancellationToken cancellationToken)
+        {
+            if (response == null || response.Content == null)
+            {
+                return new ObjectResponseResult<T>(default(T), string.Empty);
+            }
+
+            if (ReadResponseAsString)
+            {
+                var responseText = await ReadAsStringAsync(response.Content, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    var typedBody = System.Text.Json.JsonSerializer.Deserialize<T>(responseText, JsonSerializerSettings);
+                    return new ObjectResponseResult<T>(typedBody, responseText);
+                }
+                catch (System.Text.Json.JsonException exception)
+                {
+                    var message = "Could not deserialize the response body string as " + typeof(T).FullName + ".";
+                    throw new ApiException(message, (int)response.StatusCode, responseText, headers, exception);
+                }
+            }
+            else
+            {
+                try
+                {
+                    using (var responseStream = await ReadAsStreamAsync(response.Content, cancellationToken).ConfigureAwait(false))
+                    {
+                        var typedBody = await System.Text.Json.JsonSerializer.DeserializeAsync<T>(responseStream, JsonSerializerSettings, cancellationToken).ConfigureAwait(false);
+                        return new ObjectResponseResult<T>(typedBody, string.Empty);
+                    }
+                }
+                catch (System.Text.Json.JsonException exception)
+                {
+                    var message = "Could not deserialize the response body stream as " + typeof(T).FullName + ".";
+                    throw new ApiException(message, (int)response.StatusCode, string.Empty, headers, exception);
+                }
+            }
+        }
+
+        private string ConvertToString(object value, System.Globalization.CultureInfo cultureInfo)
+        {
+            if (value == null)
+            {
+                return "";
+            }
+
+            if (value is System.Enum)
+            {
+                var name = System.Enum.GetName(value.GetType(), value);
+                if (name != null)
+                {
+                    var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
+                    if (field_ != null)
+                    {
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
+                            as System.Runtime.Serialization.EnumMemberAttribute;
+                        if (attribute != null)
+                        {
+                            return attribute.Value != null ? attribute.Value : name;
+                        }
+                    }
+
+                    var converted = System.Convert.ToString(System.Convert.ChangeType(value, System.Enum.GetUnderlyingType(value.GetType()), cultureInfo));
+                    return converted == null ? string.Empty : converted;
+                }
+            }
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -1444,7 +1712,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -1456,7 +1724,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -1849,7 +2117,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -1861,7 +2129,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -2234,7 +2502,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -2246,7 +2514,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -2502,7 +2770,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -2514,7 +2782,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -3269,7 +3537,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -3281,7 +3549,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -3322,13 +3590,16 @@ namespace DumaLens.Api.Client
         /// <param name="billNumber">Номер законопроекта</param>
         /// <param name="stage">Стадия рассмотрения (токен: FirstReading, ThirdReading, ...)</param>
         /// <param name="outcome">Итог голосования (токен: accepted, rejected, unknown)</param>
+        /// <param name="legalBranch">Код отрасли законодательства (полный код, например 030.000.000)</param>
+        /// <param name="thematicBlock">Идентификатор тематического блока из справочника API Госдумы (62698–62703)</param>
+        /// <param name="summary">Сводка по разделам отрасли (токен: legalBranch)</param>
         /// <param name="sort">Сортировка (токен: dateDesc, dateAsc, relevance, acceptCountDesc)</param>
         /// <param name="page">Номер страницы</param>
         /// <param name="pageSize">Размер страницы</param>
         /// <param name="factionConditions">Фракционные условия (комбинируются И)</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions);
+        System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string legalBranch, int? thematicBlock, string summary, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions);
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -3341,13 +3612,16 @@ namespace DumaLens.Api.Client
         /// <param name="billNumber">Номер законопроекта</param>
         /// <param name="stage">Стадия рассмотрения (токен: FirstReading, ThirdReading, ...)</param>
         /// <param name="outcome">Итог голосования (токен: accepted, rejected, unknown)</param>
+        /// <param name="legalBranch">Код отрасли законодательства (полный код, например 030.000.000)</param>
+        /// <param name="thematicBlock">Идентификатор тематического блока из справочника API Госдумы (62698–62703)</param>
+        /// <param name="summary">Сводка по разделам отрасли (токен: legalBranch)</param>
         /// <param name="sort">Сортировка (токен: dateDesc, dateAsc, relevance, acceptCountDesc)</param>
         /// <param name="page">Номер страницы</param>
         /// <param name="pageSize">Размер страницы</param>
         /// <param name="factionConditions">Фракционные условия (комбинируются И)</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string legalBranch, int? thematicBlock, string summary, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions, System.Threading.CancellationToken cancellationToken);
 
         /// <summary>
         /// Полная карточка голосования: сводные счётчики, статистика фракций, голоса депутатов по фракциям
@@ -3413,15 +3687,18 @@ namespace DumaLens.Api.Client
         /// <param name="billNumber">Номер законопроекта</param>
         /// <param name="stage">Стадия рассмотрения (токен: FirstReading, ThirdReading, ...)</param>
         /// <param name="outcome">Итог голосования (токен: accepted, rejected, unknown)</param>
+        /// <param name="legalBranch">Код отрасли законодательства (полный код, например 030.000.000)</param>
+        /// <param name="thematicBlock">Идентификатор тематического блока из справочника API Госдумы (62698–62703)</param>
+        /// <param name="summary">Сводка по разделам отрасли (токен: legalBranch)</param>
         /// <param name="sort">Сортировка (токен: dateDesc, dateAsc, relevance, acceptCountDesc)</param>
         /// <param name="page">Номер страницы</param>
         /// <param name="pageSize">Размер страницы</param>
         /// <param name="factionConditions">Фракционные условия (комбинируются И)</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions)
+        public virtual System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string legalBranch, int? thematicBlock, string summary, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions)
         {
-            return SearchAsync(q, convocation, dateFrom, dateTo, billNumber, stage, outcome, sort, page, pageSize, factionConditions, System.Threading.CancellationToken.None);
+            return SearchAsync(q, convocation, dateFrom, dateTo, billNumber, stage, outcome, legalBranch, thematicBlock, summary, sort, page, pageSize, factionConditions, System.Threading.CancellationToken.None);
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
@@ -3435,13 +3712,16 @@ namespace DumaLens.Api.Client
         /// <param name="billNumber">Номер законопроекта</param>
         /// <param name="stage">Стадия рассмотрения (токен: FirstReading, ThirdReading, ...)</param>
         /// <param name="outcome">Итог голосования (токен: accepted, rejected, unknown)</param>
+        /// <param name="legalBranch">Код отрасли законодательства (полный код, например 030.000.000)</param>
+        /// <param name="thematicBlock">Идентификатор тематического блока из справочника API Госдумы (62698–62703)</param>
+        /// <param name="summary">Сводка по разделам отрасли (токен: legalBranch)</param>
         /// <param name="sort">Сортировка (токен: dateDesc, dateAsc, relevance, acceptCountDesc)</param>
         /// <param name="page">Номер страницы</param>
         /// <param name="pageSize">Размер страницы</param>
         /// <param name="factionConditions">Фракционные условия (комбинируются И)</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions, System.Threading.CancellationToken cancellationToken)
+        public virtual async System.Threading.Tasks.Task<VoteSearchResultApiModel> SearchAsync(string q, int? convocation, System.DateTimeOffset? dateFrom, System.DateTimeOffset? dateTo, string billNumber, string stage, string outcome, string legalBranch, int? thematicBlock, string summary, string sort, int? page, int? pageSize, System.Collections.Generic.IEnumerable<FactionConditionRequestApiModel> factionConditions, System.Threading.CancellationToken cancellationToken)
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -3484,6 +3764,18 @@ namespace DumaLens.Api.Client
                     if (outcome != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("Outcome")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(outcome, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (legalBranch != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("LegalBranch")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(legalBranch, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (thematicBlock != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("ThematicBlock")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(thematicBlock, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (summary != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("Summary")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(summary, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     if (sort != null)
                     {
@@ -3754,7 +4046,7 @@ namespace DumaLens.Api.Client
                     var field_ = System.Reflection.IntrospectionExtensions.GetTypeInfo(value.GetType()).GetDeclaredField(name);
                     if (field_ != null)
                     {
-                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute)) 
+                        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute(field_, typeof(System.Runtime.Serialization.EnumMemberAttribute))
                             as System.Runtime.Serialization.EnumMemberAttribute;
                         if (attribute != null)
                         {
@@ -3766,7 +4058,7 @@ namespace DumaLens.Api.Client
                     return converted == null ? string.Empty : converted;
                 }
             }
-            else if (value is bool) 
+            else if (value is bool)
             {
                 return System.Convert.ToString((bool)value, cultureInfo).ToLowerInvariant();
             }
@@ -3871,10 +4163,73 @@ namespace DumaLens.Api.Client
         public string SozdUrl { get; set; }
 
         /// <summary>
+        /// Официальная классификация СОЗД (пустые значения, если карточка не импортирована)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("classification")]
+        public BillClassificationApiModel Classification { get; set; }
+
+        /// <summary>
         /// Голосования по законопроекту в хронологическом порядке
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("votes")]
         public System.Collections.Generic.ICollection<BillVoteApiModel> Votes { get; set; }
+
+    }
+
+    /// <summary>
+    /// Официальная классификация законопроекта (официальные признаки СОЗД)
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BillClassificationApiModel
+    {
+
+        /// <summary>
+        /// Отрасли законодательства: каждый уровень пути и каждое значение — отдельная строка
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("legalBranches")]
+        public System.Collections.Generic.ICollection<BillLegalBranchApiModel> LegalBranches { get; set; }
+
+        /// <summary>
+        /// Тематический блок (null, если карточка поле не заполнила)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("thematicBlock")]
+        public BillThematicBlockApiModel ThematicBlock { get; set; }
+
+        /// <summary>
+        /// Форма законопроекта
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("form")]
+        public string Form { get; set; }
+
+        /// <summary>
+        /// Ответственный комитет (строка целиком)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("responsibleCommittee")]
+        public string ResponsibleCommittee { get; set; }
+
+        /// <summary>
+        /// Профильный комитет (строка целиком)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("profileCommittee")]
+        public string ProfileCommittee { get; set; }
+
+        /// <summary>
+        /// Принадлежность к примерной программе
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("programMembership")]
+        public string ProgramMembership { get; set; }
+
+        /// <summary>
+        /// Источник официальных признаков (null, если карточка не импортирована)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("source")]
+        public string Source { get; set; }
+
+        /// <summary>
+        /// Дата и время импорта официальных признаков
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("importedAt")]
+        public System.DateTimeOffset? ImportedAt { get; set; }
 
     }
 
@@ -3924,6 +4279,33 @@ namespace DumaLens.Api.Client
     }
 
     /// <summary>
+    /// Отрасль законодательства законопроекта
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BillLegalBranchApiModel
+    {
+
+        /// <summary>
+        /// Код классификатора правовых актов (null, если в карточке была только текстовая метка)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("code")]
+        public string Code { get; set; }
+
+        /// <summary>
+        /// Код верхнего раздела (первые три цифры кода)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("topCode")]
+        public string TopCode { get; set; }
+
+        /// <summary>
+        /// Название отрасли как в карточке
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("rawLabel")]
+        public string RawLabel { get; set; }
+
+    }
+
+    /// <summary>
     /// Законопроект в результатах поиска по части номера
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -3941,6 +4323,27 @@ namespace DumaLens.Api.Client
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("sozdUrl")]
         public string SozdUrl { get; set; }
+
+    }
+
+    /// <summary>
+    /// Тематический блок законопроекта
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class BillThematicBlockApiModel
+    {
+
+        /// <summary>
+        /// Идентификатор тематики из справочника API Госдумы (null, если название не распознано)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("topicId")]
+        public int? TopicId { get; set; }
+
+        /// <summary>
+        /// Название тематического блока как в карточке
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("topicName")]
+        public string TopicName { get; set; }
 
     }
 
@@ -4003,6 +4406,48 @@ namespace DumaLens.Api.Client
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("newPassword")]
         public string NewPassword { get; set; }
+
+    }
+
+    /// <summary>
+    /// Справочники официальных признаков для фильтров интерфейса
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ClassifierCatalogApiModel
+    {
+
+        /// <summary>
+        /// Разделы отрасли законодательства (двадцать верхних разделов классификатора)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("legalBranches")]
+        public System.Collections.Generic.ICollection<ClassifierSectionApiModel> LegalBranches { get; set; }
+
+        /// <summary>
+        /// Тематические блоки (шесть значений справочника API Госдумы)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("thematicBlocks")]
+        public System.Collections.Generic.ICollection<ThematicBlockApiModel> ThematicBlocks { get; set; }
+
+    }
+
+    /// <summary>
+    /// Раздел классификатора правовых актов
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ClassifierSectionApiModel
+    {
+
+        /// <summary>
+        /// Код раздела (например, 030.000.000)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("code")]
+        public string Code { get; set; }
+
+        /// <summary>
+        /// Название раздела
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("title")]
+        public string Title { get; set; }
 
     }
 
@@ -4595,6 +5040,27 @@ namespace DumaLens.Api.Client
     }
 
     /// <summary>
+    /// Тематический блок законопроектов
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ThematicBlockApiModel
+    {
+
+        /// <summary>
+        /// Идентификатор тематики из справочника API Госдумы
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        /// <summary>
+        /// Название тематического блока
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string Name { get; set; }
+
+    }
+
+    /// <summary>
     /// Запрос обновления пользователя (Администратор): профиль, роль, блокировка
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -4866,6 +5332,33 @@ namespace DumaLens.Api.Client
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("factionStats")]
         public System.Collections.Generic.ICollection<VoteFactionStatsApiModel> FactionStats { get; set; }
+
+    }
+
+    /// <summary>
+    /// Раздел отрасли законодательства в сводке поиска
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VoteBranchSummaryApiModel
+    {
+
+        /// <summary>
+        /// Код верхнего раздела классификатора (первые три цифры)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("topCode")]
+        public string TopCode { get; set; }
+
+        /// <summary>
+        /// Название раздела
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("title")]
+        public string Title { get; set; }
+
+        /// <summary>
+        /// Число голосований в разделе (сумма может превышать totalCount — отрасль многозначна)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("count")]
+        public int Count { get; set; }
 
     }
 
@@ -5145,6 +5638,12 @@ namespace DumaLens.Api.Client
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("items")]
         public System.Collections.Generic.ICollection<VoteApiModel> Items { get; set; }
+
+        /// <summary>
+        /// Сводка по разделам отрасли (пусто, если сводка не запрошена)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("branchSummary")]
+        public System.Collections.Generic.ICollection<VoteBranchSummaryApiModel> BranchSummary { get; set; }
 
     }
 

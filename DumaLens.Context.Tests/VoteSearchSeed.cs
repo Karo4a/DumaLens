@@ -210,6 +210,90 @@ public sealed class VoteSearchSeed
     }
 
     /// <summary>
+    /// Добавляет строку отрасли законодательства законопроекта (официальный признак СОЗД)
+    /// </summary>
+    public async Task<BillLegalBranch> AddLegalBranch(Bill bill, string? code, string? topCode, string rawLabel)
+    {
+        var branch = new BillLegalBranch
+        {
+            BillId = bill.Id,
+            Code = code,
+            TopCode = topCode,
+            RawLabel = rawLabel,
+            Source = "СОЗД",
+            ImportedAt = DateTimeOffset.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            DeletedAt = null,
+        };
+        context.Add(branch);
+        await context.SaveChangesAsync();
+        return branch;
+    }
+
+    /// <summary>
+    /// Добавляет тематический блок законопроекта (официальный признак СОЗД)
+    /// </summary>
+    public async Task<BillThematicBlock> AddThematicBlock(Bill bill, int? topicId, string topicName)
+    {
+        var block = new BillThematicBlock
+        {
+            BillId = bill.Id,
+            TopicId = topicId,
+            TopicName = topicName,
+            Source = "СОЗД",
+            ImportedAt = DateTimeOffset.UtcNow,
+        };
+        context.Add(block);
+        await context.SaveChangesAsync();
+        return block;
+    }
+
+    /// <summary>
+    /// Добавляет официальные атрибуты законопроекта (форма, комитеты, примерная программа)
+    /// </summary>
+    public async Task<BillOfficialAttribute> AddOfficialAttributes(Bill bill, string? form, string? responsibleCommittee, string? profileCommittee, string? programMembership = null)
+    {
+        var attributes = new BillOfficialAttribute
+        {
+            BillId = bill.Id,
+            Form = form,
+            ResponsibleCommittee = responsibleCommittee,
+            ProfileCommittee = profileCommittee,
+            ProgramMembership = programMembership,
+            Source = "СОЗД",
+            ImportedAt = DateTimeOffset.UtcNow,
+        };
+        context.Add(attributes);
+        await context.SaveChangesAsync();
+        return attributes;
+    }
+
+    /// <summary>
+    /// Возвращает раздел классификатора (существующий или новый)
+    /// </summary>
+    public async Task<ClassifierCode> GetOrAddClassifierCode(string code, string name, int level = 1, string? parentCode = null)
+    {
+        var existing = await context.Set<ClassifierCode>().FirstOrDefaultAsync(x => x.Code == code);
+        if (existing != null)
+        {
+            return existing;
+        }
+        var section = new ClassifierCode
+        {
+            Code = code,
+            ParentCode = parentCode,
+            Level = level,
+            Name = name,
+            Source = "Указ Президента РФ от 15.03.2000 № 511",
+            Version = "ред. 2005",
+        };
+        context.Add(section);
+        await context.SaveChangesAsync();
+        return section;
+    }
+
+    /// <summary>
     /// Выделяет уникальный site-id вне диапазона реальных данных и seed
     /// </summary>
     private long NextSiteId()

@@ -50,6 +50,25 @@ public class VoteSearchSpec
     public bool? HasResults { get; set; }
 
     /// <summary>
+    /// Код отрасли законодательства (полный код `xxx.xxx.xxx`); null — без фильтра
+    /// </summary>
+    /// <remarks>
+    /// Код верхнего уровня (`xxx.000.000`) фильтрует по вычисленному `TopCode`,
+    /// остальные — точным совпадением кода (путь в карточке может быть неполным).
+    /// </remarks>
+    public string? LegalBranch { get; set; }
+
+    /// <summary>
+    /// Идентификатор тематического блока из справочника API Госдумы; null — без фильтра
+    /// </summary>
+    public int? ThematicBlockId { get; set; }
+
+    /// <summary>
+    /// Считать сводку по разделам отрасли (`summary=legalBranch`)
+    /// </summary>
+    public bool SummaryTopLevelBranch { get; set; }
+
+    /// <summary>
     /// Фракционные условия, объединяемые по И
     /// </summary>
     public IReadOnlyCollection<VoteFactionConditionSpec> FactionConditions { get; set; } = [];

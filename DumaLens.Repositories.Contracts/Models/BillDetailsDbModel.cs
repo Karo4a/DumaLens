@@ -19,4 +19,19 @@ public class BillDetailsDbModel
     /// Голосования по законопроекту в хронологическом порядке
     /// </summary>
     public IReadOnlyCollection<BillVoteDbModel> Votes { get; set; } = [];
+
+    /// <summary>
+    /// Отрасли законодательства: каждый уровень пути и каждое значение — отдельная строка
+    /// </summary>
+    public IReadOnlyCollection<BillLegalBranchDbModel> LegalBranches { get; set; } = [];
+
+    /// <summary>
+    /// Тематический блок (null, если карточка поле не заполнила)
+    /// </summary>
+    public BillThematicBlockDbModel? ThematicBlock { get; set; }
+
+    /// <summary>
+    /// Форма, комитеты и примерная программа (null, если карточка не импортирована)
+    /// </summary>
+    public BillOfficialAttributesDbModel? OfficialAttributes { get; set; }
 }

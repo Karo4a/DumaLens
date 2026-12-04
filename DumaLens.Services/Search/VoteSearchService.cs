@@ -11,6 +11,11 @@ namespace DumaLens.Services.Search;
 /// <inheritdoc cref="IVoteSearchService"/>
 public class VoteSearchService : IVoteSearchService, IServiceAnchor
 {
+    /// <summary>
+    /// Токен сводки по разделам отрасли (контракт 04-functionality.md §5.1)
+    /// </summary>
+    public const string LegalBranchSummaryToken = "legalBranch";
+
     private readonly IValidateService validateService;
     private readonly IVoteReadRepository voteReadRepository;
     private readonly IConvocationReadRepository convocationReadRepository;
@@ -71,6 +76,9 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
             Stage = SearchTokenParser.ParseStage(query.Stage),
             Outcome = SearchTokenParser.ParseOutcome(query.Outcome),
             HasResults = query.HasResults ?? (conditions.Count > 0 ? true : null),
+            LegalBranch = string.IsNullOrWhiteSpace(query.LegalBranch) ? null : query.LegalBranch.Trim(),
+            ThematicBlockId = query.ThematicBlock,
+            SummaryTopLevelBranch = string.Equals(query.Summary, LegalBranchSummaryToken, StringComparison.OrdinalIgnoreCase),
             FactionConditions = conditions,
             Sort = SearchTokenParser.ParseSort(query.Sort) ?? VoteSearchSort.DateDesc,
             Page = query.Page,

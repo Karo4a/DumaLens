@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using DumaLens.Api.Models.Auth;
 using DumaLens.Api.Models.Bills;
+using DumaLens.Api.Models.Classifiers;
 using DumaLens.Api.Models.Convocations;
 using DumaLens.Api.Models.Deputies;
 using DumaLens.Api.Models.Factions;
@@ -26,6 +27,7 @@ public class ApiMapper : Profile
             .ForMember(destination => destination.HasResults, option => option.Ignore());
         CreateMap<FactionConditionRequestApiModel, FactionConditionQueryModel>();
         CreateMap<VoteSearchResultModel, VoteSearchResultApiModel>();
+        CreateMap<VoteBranchSummaryModel, VoteBranchSummaryApiModel>();
         CreateMap<VoteSearchItemModel, VoteApiModel>()
             .ForMember(destination => destination.Id, option => option.MapFrom(source => source.SiteId));
         CreateMap<VoteFactionStatsItemModel, VoteFactionStatsApiModel>();
@@ -35,6 +37,9 @@ public class ApiMapper : Profile
         CreateMap<DeputyVoteItemModel, DeputyVoteApiModel>()
             .ForMember(destination => destination.Id, option => option.MapFrom(source => source.DeputySiteId));
         CreateMap<BillCardModel, BillApiModel>();
+        CreateMap<BillClassificationModel, BillClassificationApiModel>();
+        CreateMap<BillLegalBranchModel, BillLegalBranchApiModel>();
+        CreateMap<BillThematicBlockModel, BillThematicBlockApiModel>();
         CreateMap<BillVoteModel, BillVoteApiModel>()
             .ForMember(destination => destination.Id, option => option.MapFrom(source => source.SiteId));
         CreateMap<BillFactionPositionModel, BillFactionPositionApiModel>();
@@ -63,5 +68,9 @@ public class ApiMapper : Profile
         CreateMap<UserListItemModel, UserApiModel>();
         CreateMap<UserPageModel, UserPageApiModel>();
         CreateMap<ResetPasswordResultModel, ResetPasswordResponseApiModel>();
+        // Справочники официальных признаков (Э11.0)
+        CreateMap<ClassifierCatalogModel, ClassifierCatalogApiModel>();
+        CreateMap<ClassifierSectionModel, ClassifierSectionApiModel>();
+        CreateMap<ThematicBlockModel, ThematicBlockApiModel>();
     }
 }

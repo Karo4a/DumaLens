@@ -62,11 +62,35 @@
                     <option value="unknown">Неизвестно</option>
                 </select>
             </label>
+            <label class="field">
+                <span>Отрасль законодательства</span>
+                <select class="ctl" @bind="legalBranch">
+                    <option value="">Любая</option>
+                    @foreach (var branch in legalBranches)
+                    {
+                        <option value="@branch.Code">@branch.Code — @branch.Title</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>Тематический блок</span>
+                <select class="ctl" @bind="thematicBlock">
+                    <option value="">Любой</option>
+                    @foreach (var block in thematicBlocks)
+                    {
+                        <option value="@block.Id">@block.Name</option>
+                    }
+                </select>
+            </label>
         </div>
 
         <ConditionBuilder @bind-Conditions="conditions" Factions="factions" />
 
         <div class="cond-actions">
+            <label class="field">
+                <span>Сводка по разделам отрасли</span>
+                <input type="checkbox" @bind="summaryBranch" />
+            </label>
             <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
         </div>
     </div>
@@ -82,6 +106,22 @@ else if (error != null)
 }
 else if (result != null)
 {
+    @if (result.BranchSummary is { Count: > 0 })
+    {
+        <div class="card card-section">
+            <div class="section-head">
+                <h2>Сводка по разделам отрасли</h2>
+                <span class="mini-legend">сумма может превышать общее число голосований</span>
+            </div>
+            <div class="mini-factions">
+                @foreach (var branch in result.BranchSummary ?? [])
+                {
+                    <button type="button" class="chip" @onclick="() => FilterByBranch(branch.TopCode)">@branch.Title — <b>@UiFormat.Number(branch.Count)</b></button>
+                }
+            </div>
+        </div>
+    }
+
     <div class="results-head">
         <div class="results-count">Найдено <b>@UiFormat.Number(result.TotalCount)</b> @UiFormat.Plural(result.TotalCount, "голосование", "голосования", "голосований")</div>
         <label class="sort">

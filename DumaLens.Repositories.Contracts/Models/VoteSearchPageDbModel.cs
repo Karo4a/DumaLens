@@ -24,4 +24,9 @@ public class VoteSearchPageDbModel
     /// Строки текущей страницы
     /// </summary>
     public IReadOnlyCollection<VoteSearchDbModel> Items { get; set; } = [];
+
+    /// <summary>
+    /// Сводка по разделам отрасли (пусто, если сводка не запрошена)
+    /// </summary>
+    public IReadOnlyCollection<VoteBranchSummaryDbModel> BranchSummary { get; set; } = [];
 }

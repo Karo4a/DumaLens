@@ -62,6 +62,38 @@ public class BillReadRepository : IBillReadRepository, IRepositoryAnchor
             .ToListAsync(cancellationToken);
         await AttachFactionPositions(votes, cancellationToken);
         bill.Votes = votes;
+        bill.LegalBranches = await reader.Read<BillLegalBranch>()
+            .NotDeletedAt()
+            .Where(x => x.BillId == bill.Id)
+            .OrderBy(x => x.Code)
+            .ThenBy(x => x.RawLabel)
+            .Select(x => new BillLegalBranchDbModel
+            {
+                Code = x.Code,
+                TopCode = x.TopCode,
+                RawLabel = x.RawLabel,
+            })
+            .ToReadOnlyCollectionAsync(cancellationToken);
+        bill.ThematicBlock = await reader.Read<BillThematicBlock>()
+            .Where(x => x.BillId == bill.Id)
+            .Select(x => new BillThematicBlockDbModel
+            {
+                TopicId = x.TopicId,
+                TopicName = x.TopicName,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        bill.OfficialAttributes = await reader.Read<BillOfficialAttribute>()
+            .Where(x => x.BillId == bill.Id)
+            .Select(x => new BillOfficialAttributesDbModel
+            {
+                Form = x.Form,
+                ResponsibleCommittee = x.ResponsibleCommittee,
+                ProfileCommittee = x.ProfileCommittee,
+                ProgramMembership = x.ProgramMembership,
+                Source = x.Source,
+                ImportedAt = x.ImportedAt,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
         return bill;
     }
 

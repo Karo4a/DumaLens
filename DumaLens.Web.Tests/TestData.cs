@@ -81,6 +81,23 @@ internal static class TestData
         };
     }
 
+    public static ClassifierCatalogApiModel ClassifierCatalog()
+    {
+        return new ClassifierCatalogApiModel
+        {
+            LegalBranches = new List<ClassifierSectionApiModel>
+            {
+                new() { Code = "030.000.000", Title = "Гражданское право" },
+                new() { Code = "090.000.000", Title = "Хозяйственная деятельность" },
+            },
+            ThematicBlocks = new List<ThematicBlockApiModel>
+            {
+                new() { Id = 62699, Name = "Экономическая политика" },
+                new() { Id = 62702, Name = "Оборона и безопасность" },
+            },
+        };
+    }
+
     public static VoteSearchResultApiModel SearchResultS2()
     {
         var item = new VoteApiModel
@@ -104,7 +121,17 @@ internal static class TestData
                 FactionStat("NL", "Новые люди", 15, 12, 1, 0, 2),
             },
         };
-        return new VoteSearchResultApiModel { TotalCount = 223, Page = 1, PageSize = 20, Items = new List<VoteApiModel> { item } };
+        return new VoteSearchResultApiModel
+        {
+            TotalCount = 223,
+            Page = 1,
+            PageSize = 20,
+            Items = new List<VoteApiModel> { item },
+            BranchSummary = new List<VoteBranchSummaryApiModel>
+            {
+                new() { TopCode = "090", Title = "Хозяйственная деятельность", Count = 223 },
+            },
+        };
     }
 
     public static VoteDetailsApiModel VoteDetails126282()
@@ -152,6 +179,19 @@ internal static class TestData
         {
             Number = "500091-8",
             SozdUrl = "https://sozd.duma.gov.ru/bill/500091-8",
+            Classification = new BillClassificationApiModel
+            {
+                LegalBranches = new List<BillLegalBranchApiModel>
+                {
+                    new() { Code = "090.000.000", TopCode = "090", RawLabel = "Хозяйственная деятельность" },
+                },
+                ThematicBlock = new BillThematicBlockApiModel { TopicId = 62699, TopicName = "Экономическая политика" },
+                Form = "Федеральный закон",
+                ResponsibleCommittee = "Комитет Государственной Думы по экономической политике",
+                ProfileCommittee = "Комитет Государственной Думы по экономической политике",
+                Source = "СОЗД",
+                ImportedAt = new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero),
+            },
             Votes = new List<BillVoteApiModel>
             {
                 new()

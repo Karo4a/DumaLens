@@ -52,6 +52,317 @@ namespace DumaLens.Context.Migrations
                     b.ToTable("Bills", (string)null);
                 });
 
+            modelBuilder.Entity("DumaLens.Entities.BillLegalBranch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RawLabel")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TopCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "BillId", "Code" }, "IX_BillLegalBranch_BillId_Code")
+                        .IsUnique()
+                        .HasFilter("\"Code\" IS NOT NULL AND \"DeletedAt\" IS NULL");
+
+                    b.HasIndex(new[] { "Code" }, "IX_BillLegalBranch_Code");
+
+                    b.HasIndex(new[] { "TopCode" }, "IX_BillLegalBranch_TopCode");
+
+                    b.ToTable("BillLegalBranches", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillOfficialAttribute", b =>
+                {
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProfileCommittee")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("ProgramMembership")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ResponsibleCommittee")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("BillId");
+
+                    b.ToTable("BillOfficialAttributes", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillThematicBlock", b =>
+                {
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("TopicId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TopicName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("BillId");
+
+                    b.HasIndex(new[] { "TopicId" }, "IX_BillThematicBlock_TopicId");
+
+                    b.ToTable("BillThematicBlocks", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.ClassifierCode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("ParentCode")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex(new[] { "ParentCode" }, "IX_ClassifierCode_ParentCode");
+
+                    b.ToTable("ClassifierCodes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "010.000.000",
+                            Level = 1,
+                            Name = "Конституционный строй",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "020.000.000",
+                            Level = 1,
+                            Name = "Основы государственного управления",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "030.000.000",
+                            Level = 1,
+                            Name = "Гражданское право",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "040.000.000",
+                            Level = 1,
+                            Name = "Семья",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "050.000.000",
+                            Level = 1,
+                            Name = "Жилище",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "060.000.000",
+                            Level = 1,
+                            Name = "Труд и занятость населения",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "070.000.000",
+                            Level = 1,
+                            Name = "Социальное обеспечение и социальное страхование",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "080.000.000",
+                            Level = 1,
+                            Name = "Финансы",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "090.000.000",
+                            Level = 1,
+                            Name = "Хозяйственная деятельность",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "100.000.000",
+                            Level = 1,
+                            Name = "Внешнеэкономическая деятельность. Таможенное дело",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "110.000.000",
+                            Level = 1,
+                            Name = "Природные ресурсы и охрана окружающей природной среды",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "120.000.000",
+                            Level = 1,
+                            Name = "Информация и информатизация",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "130.000.000",
+                            Level = 1,
+                            Name = "Образование. Наука. Культура",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "140.000.000",
+                            Level = 1,
+                            Name = "Здравоохранение. Физическая культура и спорт. Туризм",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "150.000.000",
+                            Level = 1,
+                            Name = "Оборона",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "160.000.000",
+                            Level = 1,
+                            Name = "Безопасность и охрана правопорядка",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "170.000.000",
+                            Level = 1,
+                            Name = "Уголовное право. Исполнение наказаний",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "180.000.000",
+                            Level = 1,
+                            Name = "Правосудие",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "190.000.000",
+                            Level = 1,
+                            Name = "Прокуратура. Органы юстиции. Адвокатура. Нотариат",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        },
+                        new
+                        {
+                            Code = "200.000.000",
+                            Level = 1,
+                            Name = "Международные отношения. Международное право",
+                            Source = "Указ Президента РФ от 15.03.2000 № 511",
+                            Version = "ред. 2005"
+                        });
+                });
+
             modelBuilder.Entity("DumaLens.Entities.Convocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1733,6 +2044,39 @@ namespace DumaLens.Context.Migrations
                     b.HasIndex(new[] { "FactionId", "NonePctMembers" }, "IX_VoteFactionStats_FactionId_NonePctMembers");
 
                     b.ToTable("VoteFactionStats", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillLegalBranch", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Bill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bill");
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillOfficialAttribute", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Bill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bill");
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillThematicBlock", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Bill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bill");
                 });
 
             modelBuilder.Entity("DumaLens.Entities.DeputyFactionMembership", b =>

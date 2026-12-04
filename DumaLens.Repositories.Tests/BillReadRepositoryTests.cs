@@ -58,6 +58,26 @@ public class BillReadRepositoryTests : DumaLensContextInMemory
     }
 
     /// <summary>
+    /// Мягко удалённая строка отрасли не попадает в карточку законопроекта
+    /// </summary>
+    [Fact]
+    public async Task GetDetailsShouldIgnoreSoftDeletedLegalBranch()
+    {
+        // Arrange
+        var bill = await seed.GetOrAddBill("500091-8");
+        var branch = await seed.AddLegalBranch(bill, "060.010.070", "060", "Таможенно-тарифное регулирование");
+        branch.DeletedAt = DateTimeOffset.UtcNow;
+        await Context.SaveChangesAsync();
+
+        // Act
+        var card = await repository.GetDetailsByNumber("500091-8", CancellationToken.None);
+
+        // Assert
+        card.Should().NotBeNull();
+        card!.LegalBranches.Should().BeEmpty();
+    }
+
+    /// <summary>
     /// GetByNumber должен возвращать null для мягко удалённого законопроекта
     /// </summary>
     [Fact]

@@ -95,4 +95,45 @@ public class BillsApiTests
         var root = await response.Content.ReadFromJsonAsync<JsonDocument>();
         root!.RootElement.GetProperty("message").GetString().Should().Contain("000000-0");
     }
+
+    [SkippableFact]
+    public async Task GetCard_ReturnsOfficialClassification()
+    {
+        Skip.IfNot(PostgreSqlAvailability.IsAvailable, "PostgreSQL недоступен — интеграционный тест пропущен (ADR-3)");
+
+        // Arrange
+        // Act
+        var root = await client.GetJsonAsync("/api/bills/500091-8");
+
+        // Assert
+        var classification = root.GetProperty("classification");
+        var branches = classification.GetProperty("legalBranches").EnumerateArray().ToList();
+        branches.Should().ContainSingle();
+        branches[0].GetProperty("code").GetString().Should().Be("090.000.000");
+        branches[0].GetProperty("topCode").GetString().Should().Be("090");
+        branches[0].GetProperty("rawLabel").GetString().Should().Be("Хозяйственная деятельность");
+        classification.GetProperty("thematicBlock").GetProperty("topicId").GetInt32().Should().Be(62699);
+        classification.GetProperty("thematicBlock").GetProperty("topicName").GetString().Should().Be("Экономическая политика");
+        classification.GetProperty("form").GetString().Should().Be("Федеральный закон");
+        classification.GetProperty("responsibleCommittee").GetString().Should().Contain("экономической политике");
+        classification.GetProperty("profileCommittee").GetString().Should().Contain("экономической политике");
+        classification.GetProperty("source").GetString().Should().Be("СОЗД");
+        classification.GetProperty("importedAt").GetDateTimeOffset().Should().NotBe(default);
+    }
+
+    [SkippableFact]
+    public async Task GetCard_WithoutImportedClassification_ReturnsEmptyClassification()
+    {
+        Skip.IfNot(PostgreSqlAvailability.IsAvailable, "PostgreSQL недоступен — интеграционный тест пропущен (ADR-3)");
+
+        // Arrange — бюджетный законопроект импортирован лишь частично (нет комитетов), а процедурное голосование вне законопроекта
+        // Act
+        var root = await client.GetJsonAsync("/api/bills/123456-8");
+
+        // Assert
+        var classification = root.GetProperty("classification");
+        classification.GetProperty("legalBranches").EnumerateArray().Should().ContainSingle();
+        classification.GetProperty("thematicBlock").GetProperty("topicId").GetInt32().Should().Be(62701);
+        classification.GetProperty("form").ValueKind.Should().Be(JsonValueKind.Null);
+    }
 }

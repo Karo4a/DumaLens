@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Content Include="..\DumaLens.Parsing.Tests\Fixtures\json\archive_*.json" Link="Fixtures\json\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\DumaLens.Parsing.Tests\Fixtures\html\sozd_*.html" Link="Fixtures\sozd\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="appsettings.integration.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

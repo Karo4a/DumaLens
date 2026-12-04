@@ -16,6 +16,11 @@ public class BillApiModel
     public string SozdUrl { get; set; } = string.Empty;
 
     /// <summary>
+    /// Официальная классификация СОЗД (пустые значения, если карточка не импортирована)
+    /// </summary>
+    public BillClassificationApiModel Classification { get; set; } = new();
+
+    /// <summary>
     /// Голосования по законопроекту в хронологическом порядке
     /// </summary>
     public IReadOnlyCollection<BillVoteApiModel> Votes { get; set; } = [];

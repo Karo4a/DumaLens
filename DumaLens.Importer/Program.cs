@@ -1,6 +1,7 @@
 ﻿using DumaLens.Context;
 using DumaLens.Importer.Crawl;
 using DumaLens.Importer.Import;
+using DumaLens.Importer.Sozd;
 using DumaLens.Importer.Stats;
 using DumaLens.Importer.Verify;
 using DumaLens.Services.Auth;
@@ -335,6 +336,94 @@ internal class Program
             }
         });
         root.AddCommand(crawlCommand);
+
+        var sozdNumbersOption = new Option<string?>("--number", "Номера законопроектов через запятую (по умолчанию — все законопроекты базы)");
+        var sozdResumeOption = new Option<bool>("--resume", "Пропускать карточки, официальные признаки которых уже импортированы");
+        var sozdDelayOption = new Option<int>("--delay-ms", () => 500, "Пауза между запросами карточек СОЗД, мс");
+        var sozdWorkersOption = new Option<int>("--workers", () => 1, "Число параллельных загрузчиков карточек (1 — последовательно, 0 — авто, не больше 4)");
+        var sozdMaxCardsOption = new Option<int>("--max-cards", () => 0, "Ограничить число карточек (0 — все); для пробных прогонов");
+        var sozdBaseUrlOption = new Option<string>("--base-url", () => SozdOptions.DefaultBaseUrl, "Базовый URL СОЗД (для локальных фикстур)");
+        var sozdLogOption = new Option<FileInfo?>("--log", "Файл журнала импорта официальных признаков (дополнительно к stdout)");
+        var sozdRobotsOption = new Option<bool>("--allow-disallowed-robots", "Выполнять импорт, даже если robots.txt источника запрещает обход (только при наличии разрешения оператора источника)");
+
+        var importSozdCommand = new Command("import-sozd", "Импорт официальных признаков карточек СОЗД: отрасли законодательства, тематический блок, форма, комитеты, примерная программа (Э11.0)");
+        importSozdCommand.AddOption(sozdNumbersOption);
+        importSozdCommand.AddOption(sozdResumeOption);
+        importSozdCommand.AddOption(sozdDelayOption);
+        importSozdCommand.AddOption(sozdWorkersOption);
+        importSozdCommand.AddOption(sozdMaxCardsOption);
+        importSozdCommand.AddOption(sozdBaseUrlOption);
+        importSozdCommand.AddOption(sozdLogOption);
+        importSozdCommand.AddOption(sozdRobotsOption);
+        importSozdCommand.SetHandler(async invocationContext =>
+        {
+            var cancellationToken = invocationContext.GetCancellationToken();
+            var numbersRaw = invocationContext.ParseResult.GetValueForOption(sozdNumbersOption);
+            var resume = invocationContext.ParseResult.GetValueForOption(sozdResumeOption);
+            var delayMs = invocationContext.ParseResult.GetValueForOption(sozdDelayOption);
+            var workers = invocationContext.ParseResult.GetValueForOption(sozdWorkersOption);
+            var maxCards = invocationContext.ParseResult.GetValueForOption(sozdMaxCardsOption);
+            var baseUrl = invocationContext.ParseResult.GetValueForOption(sozdBaseUrlOption) ?? SozdOptions.DefaultBaseUrl;
+            var logFile = invocationContext.ParseResult.GetValueForOption(sozdLogOption);
+            var allowDisallowedRobots = invocationContext.ParseResult.GetValueForOption(sozdRobotsOption);
+            var connection = invocationContext.ParseResult.GetValueForOption(connectionOption);
+
+            if (delayMs < 0)
+            {
+                Console.Error.WriteLine("--delay-ms должен быть неотрицательным");
+                invocationContext.ExitCode = 1;
+                return;
+            }
+
+            if (workers < 0)
+            {
+                Console.Error.WriteLine("--workers должен быть неотрицательным");
+                invocationContext.ExitCode = 1;
+                return;
+            }
+
+            if (maxCards < 0)
+            {
+                Console.Error.WriteLine("--max-cards должен быть неотрицательным");
+                invocationContext.ExitCode = 1;
+                return;
+            }
+
+            try
+            {
+                var connectionString = ImporterHost.ResolveConnectionString(connection);
+                var numbers = (numbersRaw ?? string.Empty)
+                    .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                await using var provider = ImporterHost.BuildServiceProvider(connectionString, logFile?.FullName);
+                var importer = provider.GetRequiredService<SozdImporter>();
+                var options = new SozdOptions
+                {
+                    BaseUrl = baseUrl,
+                    DelayMs = delayMs,
+                    Workers = workers,
+                    Resume = resume,
+                    MaxCards = maxCards,
+                    Numbers = numbers,
+                    AllowDisallowedRobots = allowDisallowedRobots,
+                };
+                var summary = await importer.Import(options, cancellationToken);
+                Console.WriteLine($"Импорт официальных признаков завершён: обработано {summary.Processed}, импортировано {summary.Imported}, пропущено {summary.Skipped}, ошибок {summary.Failed}; строк отрасли {summary.Branches}, тематических блоков {summary.ThematicBlocks}, наборов атрибутов {summary.AttributeSets}; длительность {summary.Elapsed:hh\\:mm\\:ss}.");
+                invocationContext.ExitCode = summary.Failed == 0 ? 0 : 1;
+            }
+            catch (OperationCanceledException)
+            {
+                Console.Error.WriteLine("Импорт официальных признаков прерван. Повторный запуск с --resume пропустит уже импортированные карточки.");
+                invocationContext.ExitCode = 1;
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"Импорт официальных признаков завершился ошибкой: {exception}");
+                invocationContext.ExitCode = 1;
+            }
+        });
+        root.AddCommand(importSozdCommand);
 
         var adminLoginOption = new Option<string>("--login", "Логин администратора") { IsRequired = true };
         var adminNameOption = new Option<string>("--name", "Отображаемое имя") { IsRequired = true };

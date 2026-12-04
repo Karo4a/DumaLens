@@ -5,6 +5,7 @@ using DumaLens.Context;
 using DumaLens.Context.Contracts;
 using DumaLens.Importer.Crawl;
 using DumaLens.Importer.Import;
+using DumaLens.Importer.Sozd;
 using DumaLens.Importer.Stats;
 using DumaLens.Importer.Verify;
 using DumaLens.Parsing;
@@ -53,10 +54,12 @@ public static class ImporterHost
         services.AddScoped<IVotePageParser, VotePageParser>();
         services.AddScoped<ITitleNormalizer, TitleNormalizer>();
         services.AddScoped<IVoteParseValidator, VoteParseValidator>();
+        services.AddScoped<ISozdBillParser, SozdBillParser>();
         services.AddScoped<ReferenceCatalog>();
         services.AddScoped<BulkLoadSchema>();
         services.AddScoped<ArchiveImporter>();
         services.AddScoped<ArchiveVerifier>();
+        services.AddScoped<SozdImporter>();
         services.AddSingleton(provider =>
         {
             // Сайт отдаёт gzip (~17 КБ вместо ~156 КБ на карточку). UseCookies = false обязателен:

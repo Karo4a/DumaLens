@@ -283,4 +283,81 @@ public class VotesApiTests
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
+
+    [SkippableFact]
+    public async Task Search_ByLegalBranch_FiltersByCategory()
+    {
+        Skip.IfNot(PostgreSqlAvailability.IsAvailable, "PostgreSQL недоступен — интеграционный тест пропущен (ADR-3)");
+
+        // Arrange
+        // Act
+        var root = await client.GetJsonAsync("/api/votes?legalBranch=090.000.000");
+        var leaf = await client.GetJsonAsync("/api/votes?legalBranch=090.120.000");
+
+        // Assert
+        root.GetProperty("totalCount").GetInt32().Should().Be(2);
+        foreach (var item in root.GetProperty("items").EnumerateArray())
+        {
+            item.GetProperty("billNumber").GetString().Should().Be("500091-8");
+        }
+        leaf.GetProperty("totalCount").GetInt32().Should().Be(0, "кода 090.120.000 у законопроекта нет");
+    }
+
+    [SkippableFact]
+    public async Task Search_ByThematicBlock_FiltersByTopicId()
+    {
+        Skip.IfNot(PostgreSqlAvailability.IsAvailable, "PostgreSQL недоступен — интеграционный тест пропущен (ADR-3)");
+
+        // Arrange
+        // Act
+        var budget = await client.GetJsonAsync("/api/votes?thematicBlock=62701");
+        var defence = await client.GetJsonAsync("/api/votes?thematicBlock=62702");
+
+        // Assert
+        budget.GetProperty("totalCount").GetInt32().Should().Be(1);
+        budget.GetProperty("items")[0].GetProperty("billNumber").GetString().Should().Be("123456-8");
+        defence.GetProperty("totalCount").GetInt32().Should().Be(0);
+    }
+
+    [SkippableFact]
+    public async Task Search_WithBranchSummary_ReturnsSectionsBeforePagination()
+    {
+        Skip.IfNot(PostgreSqlAvailability.IsAvailable, "PostgreSQL недоступен — интеграционный тест пропущен (ADR-3)");
+
+        // Arrange
+        // Act
+        var all = await client.GetJsonAsync("/api/votes?summary=legalBranch&pageSize=1");
+        var filtered = await client.GetJsonAsync("/api/votes?legalBranch=090.000.000&summary=legalBranch");
+
+        // Assert
+        all.GetProperty("items").GetArrayLength().Should().Be(1, "пагинация не влияет на сводку");
+        var summary = all.GetProperty("branchSummary").EnumerateArray().ToList();
+        summary.Should().HaveCount(2);
+        summary.Single(x => x.GetProperty("topCode").GetString() == "090").GetProperty("count").GetInt32().Should().Be(2);
+        summary.Single(x => x.GetProperty("topCode").GetString() == "090").GetProperty("title").GetString().Should().Be("Хозяйственная деятельность");
+        summary.Single(x => x.GetProperty("topCode").GetString() == "080").GetProperty("count").GetInt32().Should().Be(1);
+        var filteredSummary = filtered.GetProperty("branchSummary").EnumerateArray().ToList();
+        filteredSummary.Should().ContainSingle();
+        filteredSummary[0].GetProperty("topCode").GetString().Should().Be("090");
+        filteredSummary[0].GetProperty("count").GetInt32().Should().Be(2);
+    }
+
+    [SkippableTheory]
+    [InlineData("/api/votes?legalBranch=090")]
+    [InlineData("/api/votes?legalBranch=abc.def.ghi")]
+    [InlineData("/api/votes?thematicBlock=1")]
+    [InlineData("/api/votes?summary=tags")]
+    public async Task Search_InvalidOfficialFilter_Returns422(string url)
+    {
+        Skip.IfNot(PostgreSqlAvailability.IsAvailable, "PostgreSQL недоступен — интеграционный тест пропущен (ADR-3)");
+
+        // Arrange
+        // Act
+        var response = await client.GetAsync(url);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        var root = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        root!.RootElement.GetProperty("errors").EnumerateArray().Should().NotBeEmpty();
+    }
 }

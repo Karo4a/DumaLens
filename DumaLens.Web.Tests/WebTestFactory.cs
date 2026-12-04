@@ -44,6 +44,11 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
     public Mock<IStatsClient> Stats { get; } = new();
 
     /// <summary>
+    /// Мок клиента справочников официальных признаков
+    /// </summary>
+    public Mock<IClassifiersClient> Classifiers { get; } = new();
+
+    /// <summary>
     /// Мок клиента аутентификации
     /// </summary>
     public Mock<IAuthClient> Auth { get; } = new();
@@ -66,6 +71,7 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
             services.RemoveAll<IDeputiesClient>();
             services.RemoveAll<IConvocationsClient>();
             services.RemoveAll<IStatsClient>();
+            services.RemoveAll<IClassifiersClient>();
             services.RemoveAll<IAuthClient>();
             services.RemoveAll<IUsersClient>();
             services.AddSingleton(Votes.Object);
@@ -74,6 +80,7 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
             services.AddSingleton(Deputies.Object);
             services.AddSingleton(Convocations.Object);
             services.AddSingleton(Stats.Object);
+            services.AddSingleton(Classifiers.Object);
             services.AddSingleton(Auth.Object);
             services.AddSingleton(Users.Object);
         });

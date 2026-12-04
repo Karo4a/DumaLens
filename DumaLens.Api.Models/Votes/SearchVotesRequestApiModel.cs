@@ -43,6 +43,21 @@ public class SearchVotesRequestApiModel
     public string? Outcome { get; set; }
 
     /// <summary>
+    /// Код отрасли законодательства (полный код, например 030.000.000)
+    /// </summary>
+    public string? LegalBranch { get; set; }
+
+    /// <summary>
+    /// Идентификатор тематического блока из справочника API Госдумы (62698–62703)
+    /// </summary>
+    public int? ThematicBlock { get; set; }
+
+    /// <summary>
+    /// Сводка по разделам отрасли (токен: legalBranch)
+    /// </summary>
+    public string? Summary { get; set; }
+
+    /// <summary>
     /// Сортировка (токен: dateDesc, dateAsc, relevance, acceptCountDesc)
     /// </summary>
     public string? Sort { get; set; }

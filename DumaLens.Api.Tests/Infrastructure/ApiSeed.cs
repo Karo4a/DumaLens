@@ -125,6 +125,15 @@ public sealed class ApiSeed
         var nl8 = await seed.GetOrAddPeriod(Nl, Convocation8, "Фракция «НОВЫЕ ЛЮДИ»");
         AlcoholBill = await seed.GetOrAddBill("500091-8");
         BudgetBill = await seed.GetOrAddBill("123456-8");
+        await seed.AddLegalBranch(AlcoholBill, "090.000.000", "090", "Хозяйственная деятельность");
+        await seed.AddThematicBlock(AlcoholBill, 62699, "Экономическая политика");
+        await seed.AddOfficialAttributes(
+            AlcoholBill,
+            "Федеральный закон",
+            "Комитет Государственной Думы по экономической политике",
+            "Комитет Государственной Думы по экономической политике");
+        await seed.AddLegalBranch(BudgetBill, "080.000.000", "080", "Финансы");
+        await seed.AddThematicBlock(BudgetBill, 62701, "Бюджетное, налоговое, финансовое законодательство");
 
         Deputy1 = await AddDeputy("Иванов Иван Иванович");
         Deputy2 = await AddDeputy("Петров Пётр Петрович");

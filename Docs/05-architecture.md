@@ -196,8 +196,8 @@ ImportQuarantine — журнал аномалий импорта
 
 | Таблица | Ключевые поля | Индексы |
 |---|---|---|
-| `ClassifierCodes` | `Code` (PK), `ParentCode`, `Level`, `Name`, `Source`, `Version` | PK `Code`; индекс `ParentCode` |
-| `BillLegalBranches` | `Id` (PK, GUID: ключ нужен, потому что `Code` nullable), `BillId`, `Code` (nullable), `RawLabel`, `TopCode` (nullable; первые три цифры `Code`), `Source`, `ImportedAt` | unique (`BillId`, `Code`) с фильтром `Code IS NOT NULL`; unique (`BillId`, `RawLabel`); индекс `Code`; индекс `TopCode` |
+| `ClassifierCodes` | `Code` (PK), `ParentCode`, `Level`, `Name`, `Source`, `Version`; начальное наполнение — 20 верхних разделов классификатора № 511 | PK `Code`; индекс `ParentCode` |
+| `BillLegalBranches` | `Id` (PK, GUID: ключ нужен, потому что `Code` nullable), `BillId`, `Code` (nullable), `RawLabel`, `TopCode` (nullable; первые три цифры `Code`), `Source`, `ImportedAt`, `DeletedAt` (soft-delete: повторный импорт обновляет строку на месте, исчезнувшие помечает) | unique (`BillId`, `Code`) с фильтром `Code IS NOT NULL AND DeletedAt IS NULL`; индекс `Code`; индекс `TopCode`. Метка не уникальна: разные коды могут называться одинаково, а «(см. также …)» — часть названия, не вторая отрасль |
 | `BillThematicBlocks` | `BillId` (PK), `TopicId` (nullable; справочник шести значений), `TopicName` (как в карточке), `Source`, `ImportedAt` | PK `BillId`; индекс `TopicId` |
 | `BillOfficialAttributes` | `BillId` (PK), `Form`, `ResponsibleCommittee`, `ProfileCommittee`, `ProgramMembership`, `Source`, `ImportedAt` | PK `BillId` |
 
@@ -267,7 +267,7 @@ AND EXISTS (SELECT 1 FROM "VoteFactionStats" s
 - `crawl`: обход листингов созыва (`?convocation=…&page=N`, 20/стр), сбор итогов, очередь карточек (пропуск уже импортированных с `Source=site` и актуальным составом), пауза ≥ 0,5–1 с, backoff при 5xx (3 повторные попытки, затем классификация «id отсутствует» для устойчивых 500), журнал прогресса, возобновление. Порядок: сначала листинги всех созывов (итоги + обнаружение пробелов), затем карточки недостающих.
 - `verify`: пересчёт контрольных сумм (голосования/голоса депутатов по созывам, коды результатов) и сравнение с паспортом данных (02, §2.2) + отчёт о расхождениях и карантине.
 - `recalc-stats`: пересчёт `VoteFactionStats` из `DeputyVotes` (после карантина/исправлений).
-- `import-sozd`: обход карточек законопроектов, `SozdBillParser`, upsert официальных признаков по номеру; `--resume`, задержка, идемпотентность (повторный импорт не плодит строки), журнал; не смешивается с импортом голосований.
+- `import-sozd`: применяет миграции, обходит карточки законопроектов, уже загруженных в базу, через `SozdBillParser` и синхронизирует официальные признаки: строки отрасли обновляются на месте, исчезнувшие помечаются `DeletedAt`; `--number`, `--max-cards`, задержка, `--workers` (параллельная загрузка, запись однопоточная), `--resume`, идемпотентность (активные счётчики не растут), журнал; robots.txt соблюдается, обход при запрете — только `--allow-disallowed-robots` при разрешении оператора источника; не смешивается с импортом голосований.
 
 ### 4.3. Хосты
 
