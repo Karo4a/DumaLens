@@ -62,7 +62,7 @@
                     <option value="unknown">Неизвестно</option>
                 </select>
             </label>
-            <label class="field">
+            <label class="field field-wide">
                 <span>Отрасль законодательства</span>
                 <select class="ctl" @bind="legalBranch">
                     <option value="">Любая</option>
@@ -86,15 +86,17 @@
 
         <ConditionBuilder @bind-Conditions="conditions" Factions="factions" />
 
-        <div class="cond-actions">
-            <label class="field">
-                <span>Сводка по разделам отрасли</span>
+        <div class="filter-actions">
+            <label class="check-line">
                 <input type="checkbox" @bind="summaryBranch" />
+                <span>Сводка по разделам отрасли</span>
             </label>
             <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
         </div>
     </div>
 </form>
+
+<div class="print-filters">@PrintFilterSummary()</div>
 
 @if (loading)
 {
@@ -111,12 +113,12 @@ else if (result != null)
         <div class="card card-section">
             <div class="section-head">
                 <h2>Сводка по разделам отрасли</h2>
-                <span class="mini-legend">сумма может превышать общее число голосований</span>
+                <span class="mini-legend">все разделы найденных голосований; у законопроекта их может быть несколько, поэтому сумма может превышать общее число</span>
             </div>
             <div class="mini-factions">
                 @foreach (var branch in result.BranchSummary ?? [])
                 {
-                    <button type="button" class="chip" @onclick="() => FilterByBranch(branch.TopCode)">@branch.Title — <b>@UiFormat.Number(branch.Count)</b></button>
+                    <button type="button" class="chip" aria-pressed="@(legalBranch == branch.TopCode + ".000.000" ? "true" : "false")" @onclick="() => FilterByBranch(branch.TopCode)">@branch.Title — <b>@UiFormat.Number(branch.Count)</b></button>
                 }
             </div>
         </div>

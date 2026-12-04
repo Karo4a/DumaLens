@@ -39,24 +39,26 @@ public partial class Program
             client.BaseAddress = new Uri(apiBaseUrl);
         });
 
+        // ReadResponseAsString: тела ошибок 422/409 нужны ApiErrorText — иначе NSwag отдаёт пустой Response
+        // и интерфейс показывает только код статуса
         builder.Services.AddScoped<IAuthClient>(sp =>
-            new AuthClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new AuthClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IUsersClient>(sp =>
-            new UsersClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new UsersClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IVotesClient>(sp =>
-            new VotesClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new VotesClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IBillsClient>(sp =>
-            new BillsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new BillsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IFactionsClient>(sp =>
-            new FactionsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new FactionsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IDeputiesClient>(sp =>
-            new DeputiesClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new DeputiesClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IConvocationsClient>(sp =>
-            new ConvocationsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new ConvocationsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IStatsClient>(sp =>
-            new StatsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new StatsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IClassifiersClient>(sp =>
-            new ClassifiersClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)));
+            new ClassifiersClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
 
         var app = builder.Build();
         if (!app.Environment.IsDevelopment())

@@ -25,9 +25,18 @@ public class ServiceProfile : Profile
             .IncludeBase<VoteSearchDbModel, VoteSearchItemModel>()
             .ForMember(destination => destination.DeputyVoteGroups, option => option.Ignore());
         CreateMap<DeputyVoteDbModel, DeputyVoteItemModel>();
+        CreateMap<BillLegalBranchDbModel, BillLegalBranchModel>();
+        CreateMap<BillThematicBlockDbModel, BillThematicBlockModel>();
+        CreateMap<BillDetailsDbModel, BillClassificationModel>()
+            .ForMember(destination => destination.Form, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.Form))
+            .ForMember(destination => destination.ResponsibleCommittee, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.ResponsibleCommittee))
+            .ForMember(destination => destination.ProfileCommittee, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.ProfileCommittee))
+            .ForMember(destination => destination.ProgramMembership, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.ProgramMembership))
+            .ForMember(destination => destination.Source, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.Source))
+            .ForMember(destination => destination.ImportedAt, option => option.MapFrom(source => source.OfficialAttributes == null ? (DateTimeOffset?)null : source.OfficialAttributes.ImportedAt));
         CreateMap<BillDetailsDbModel, BillCardModel>()
             .ForMember(destination => destination.SozdUrl, option => option.MapFrom(source => Bill.SozdUrlPrefix + source.Number))
-            .ForMember(destination => destination.Classification, option => option.Ignore());
+            .ForMember(destination => destination.Classification, option => option.MapFrom(source => source));
         CreateMap<BillVoteDbModel, BillVoteModel>()
             .ForMember(destination => destination.VotedAt, option => option.MapFrom(source => source.VotedAt.ToOffset(TimeSpan.FromMinutes(source.UtcOffsetMinutes))));
         CreateMap<BillFactionPositionDbModel, BillFactionPositionModel>();

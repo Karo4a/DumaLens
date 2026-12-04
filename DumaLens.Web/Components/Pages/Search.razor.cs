@@ -471,4 +471,82 @@ public partial class Search : ComponentBase, IDisposable
             ? new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue))
             : null;
     }
+    /// <summary>
+    /// Строка активных фильтров для бумажной версии: на печати форма скрыта, а условия запроса нужны
+    /// </summary>
+    private string PrintFilterSummary()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            parts.Add($"запрос «{q.Trim()}»");
+        }
+        if (convocation != null)
+        {
+            parts.Add("созыв " + convocation.Value.ToString(CultureInfo.InvariantCulture));
+        }
+        if (!string.IsNullOrWhiteSpace(dateFrom) || !string.IsNullOrWhiteSpace(dateTo))
+        {
+            parts.Add($"период {(string.IsNullOrWhiteSpace(dateFrom) ? "…" : dateFrom)} — {(string.IsNullOrWhiteSpace(dateTo) ? "…" : dateTo)}");
+        }
+        if (!string.IsNullOrWhiteSpace(billNumber))
+        {
+            parts.Add($"законопроект № {billNumber.Trim()}");
+        }
+        if (!string.IsNullOrWhiteSpace(stage))
+        {
+            parts.Add("стадия: " + StageText(stage));
+        }
+        if (!string.IsNullOrWhiteSpace(outcome))
+        {
+            parts.Add("итог: " + OutcomeText(outcome));
+        }
+        if (!string.IsNullOrWhiteSpace(legalBranch))
+        {
+            var branch = legalBranches.FirstOrDefault(item => item.Code == legalBranch);
+            parts.Add("отрасль: " + (branch == null ? legalBranch : $"{branch.Code} — {branch.Title}"));
+        }
+        if (thematicBlock != null)
+        {
+            var block = thematicBlocks.FirstOrDefault(item => item.Id == thematicBlock.Value);
+            parts.Add("тематический блок: " + (block?.Name ?? thematicBlock.Value.ToString(CultureInfo.InvariantCulture)));
+        }
+        if (conditions.Count > 0)
+        {
+            parts.Add("фракционных условий: " + conditions.Count.ToString(CultureInfo.InvariantCulture));
+        }
+        if (summaryBranch)
+        {
+            parts.Add("сводка по разделам отрасли");
+        }
+        parts.Add("сортировка: " + SortText(sort));
+        return "Фильтры: " + string.Join(" · ", parts) + ".";
+    }
+
+    private static string StageText(string value)
+    {
+        return Enum.TryParse<VoteStage>(value, out var parsed) ? UiFormat.StageLabel(parsed) : value;
+    }
+
+    private static string OutcomeText(string value)
+    {
+        return value switch
+        {
+            "accepted" => "Принят",
+            "rejected" => "Отклонён",
+            "unknown" => "Неизвестно",
+            _ => value,
+        };
+    }
+
+    private static string SortText(string value)
+    {
+        return value switch
+        {
+            "dateAsc" => "по дате ↑",
+            "relevance" => "по релевантности",
+            "acceptCountDesc" => "по числу «за» ↓",
+            _ => "по дате ↓",
+        };
+    }
 }

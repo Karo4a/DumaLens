@@ -18,7 +18,7 @@
     <div class="auth-info reset-result">
         Временный пароль для <b>@resetResult.Value.Login</b>: <code>@resetResult.Value.Password</code>
         — передайте пользователю; пароль показывается один раз.
-        <button class="btn-link" @onclick="() => resetResult = null">Скрыть</button>
+                            <button class="btn-link" @onclick="() => resetResult = null">Скрыть</button>
     </div>
 }
 
@@ -62,47 +62,51 @@
 else
 {
     <div class="results-count">Всего пользователей: @UiFormat.Number(totalCount)</div>
-    <table class="matrix users-table">
-        <thead>
-            <tr>
-                <th>Логин</th>
-                <th>Имя</th>
-                <th>Роль</th>
-                <th>Статус</th>
-                <th>Создан</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var user in items)
-            {
+    <div class="table-scroll users-table-wrap">
+        <table class="matrix users-table">
+            <thead>
                 <tr>
-                    <td>@user.Login</td>
-                    <td>@user.Name</td>
-                    <td><span class="badge">@RoleTitle(user.Role)</span></td>
-                    <td>
-                        @if (user.Blocked)
-                        {
-                            <span class="badge badge-blocked">Заблокирован</span>
-                        }
-                        else if (user.PasswordIsTemporary)
-                        {
-                            <span class="badge badge-temp">Временный пароль</span>
-                        }
-                        else
-                        {
-                            <span class="muted">Активен</span>
-                        }
-                    </td>
-                    <td class="num">@UiFormat.Date(user.CreatedAt)</td>
-                    <td class="user-actions">
-                        <button class="btn-link" @onclick="() => StartEdit(user)">Изменить</button>
-                        <button class="btn-link" @onclick="() => ResetPasswordAsync(user)" disabled="@busy">Сбросить пароль</button>
-                    </td>
+                    <th>Логин</th>
+                    <th>Имя</th>
+                    <th>Роль</th>
+                    <th>Статус</th>
+                    <th>Создан</th>
+                    <th>Действия</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var user in items)
+                {
+                    <tr>
+                        <td>@user.Login</td>
+                        <td>@user.Name</td>
+                        <td><span class="badge">@RoleTitle(user.Role)</span></td>
+                        <td>
+                            @if (user.Blocked)
+                            {
+                                <span class="badge badge-blocked">Заблокирован</span>
+                            }
+                            else if (user.PasswordIsTemporary)
+                            {
+                                <span class="badge badge-temp">Временный пароль</span>
+                            }
+                            else
+                            {
+                                <span class="muted">Активен</span>
+                            }
+                        </td>
+                        <td class="num">@UiFormat.Date(user.CreatedAt)</td>
+                        <td>
+                            <div class="user-actions">
+                                <button class="btn-link" @onclick="() => StartEdit(user)">Изменить</button>
+                                <button class="btn-link" @onclick="() => ResetPasswordAsync(user)" disabled="@busy">Сбросить пароль</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
     <Pager Page="page" TotalCount="totalCount" PageSize="PageSize" OnPageChanged="GoToPageAsync" />
 }
 
