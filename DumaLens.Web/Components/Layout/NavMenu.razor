@@ -8,23 +8,23 @@
     <div class="nav-inner">
         <a class="brand" href="/"><span class="brand-mark">DL</span> DumaLens</a>
         <nav class="nav-links" aria-label="Основная навигация">
-            <NavLink class="nav-link" href="/search" Match="NavLinkMatch.All">Поиск</NavLink>
-            <NavLink class="nav-link" href="/convocations" Match="NavLinkMatch.All">Созывы</NavLink>
-            <NavLink class="nav-link" href="/factions" Match="NavLinkMatch.All">Фракции</NavLink>
-            <NavLink class="nav-link" href="/deputies" Match="NavLinkMatch.All">Депутаты</NavLink>
+            <NavLink class="nav-link" href="/search" Match="NavLinkMatch.Prefix">Поиск</NavLink>
+            <NavLink class="nav-link" href="/convocations" Match="NavLinkMatch.Prefix">Созывы</NavLink>
+            <NavLink class="nav-link" href="/factions" Match="NavLinkMatch.Prefix">Фракции</NavLink>
+            <NavLink class="nav-link" href="/deputies" Match="NavLinkMatch.Prefix">Депутаты</NavLink>
         </nav>
         <div class="nav-right">
             <ThemeToggle />
             <AuthorizeView>
                 <Authorized>
-                    <NavLink class="nav-link" href="/profile" Match="NavLinkMatch.All">@(context.User.Identity?.Name ?? "Профиль")</NavLink>
+                    <NavLink class="nav-link" href="/profile" Match="NavLinkMatch.Prefix">@(context.User.Identity?.Name ?? "Профиль")</NavLink>
                     <AuthorizeView Roles="Administrator" Context="adminContext">
-                        <NavLink class="nav-link" href="/admin/users" Match="NavLinkMatch.All">Пользователи</NavLink>
+                        <NavLink class="nav-link" href="/admin/users" Match="NavLinkMatch.Prefix">Пользователи</NavLink>
                     </AuthorizeView>
                     <button class="nav-link nav-logout" @onclick="LogoutAsync">Выйти</button>
                 </Authorized>
                 <NotAuthorized>
-                    <NavLink class="nav-link" href="/login" Match="NavLinkMatch.All">Войти</NavLink>
+                    <NavLink class="nav-link" href="/login" Match="NavLinkMatch.Prefix">Войти</NavLink>
                 </NotAuthorized>
             </AuthorizeView>
         </div>

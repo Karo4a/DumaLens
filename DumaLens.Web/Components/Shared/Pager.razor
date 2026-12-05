@@ -1,7 +1,10 @@
-﻿@if (TotalPages > 1)
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+
+@if (TotalPages > 1)
 {
     <nav class="pager" aria-label="Пагинация">
-        <button class="page-btn" disabled="@(Page <= 1)" @onclick="() => Go(Page - 1)">←</button>
+        <button class="page-btn" disabled="@(Page <= 1)" aria-label="Предыдущая страница" @onclick="() => Go(Page - 1)">←</button>
         @foreach (var p in Pages())
         {
             @if (p < 0)
@@ -10,11 +13,18 @@
             }
             else
             {
-                <button class="page-btn @(p == Page ? "active" : "")" @onclick="() => Go(p)">@p</button>
+                <button class="page-btn @(p == Page ? "active" : "")" aria-current="@(p == Page ? "page" : null)" @onclick="() => Go(p)">@p</button>
             }
         }
-        <button class="page-btn" disabled="@(Page >= TotalPages)" @onclick="() => Go(Page + 1)">→</button>
-        <span class="page-info">стр. @Page из @TotalPages · по @PageSize</span>
+        <button class="page-btn" disabled="@(Page >= TotalPages)" aria-label="Следующая страница" @onclick="() => Go(Page + 1)">→</button>
+        <label class="page-jump">
+            <span>Стр.</span>
+            <input class="page-input" type="text" inputmode="numeric" value="@jump" aria-label="Номер страницы"
+                   @oninput="OnJumpInput" @onkeydown="OnJumpKeyDown" />
+            <button class="page-go" type="button" title="Перейти к странице" aria-label="Перейти к странице"
+                    @onclick="() => Go(JumpValue())">→</button>
+            <span class="page-info">из @TotalPages · по @PageSize</span>
+        </label>
     </nav>
 }
 
@@ -43,7 +53,15 @@
     [Parameter]
     public EventCallback<int> OnPageChanged { get; set; }
 
+    private string jump = "1";
+
     private int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)TotalCount / PageSize) : 0;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        jump = Page.ToString(CultureInfo.InvariantCulture);
+    }
 
     private async Task Go(int page)
     {
@@ -51,6 +69,29 @@
         {
             await OnPageChanged.InvokeAsync(page);
         }
+    }
+
+    private void OnJumpInput(ChangeEventArgs args)
+    {
+        jump = new string((args.Value?.ToString() ?? string.Empty).Where(char.IsDigit).ToArray());
+    }
+
+    private async Task OnJumpKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await Go(JumpValue());
+        }
+    }
+
+    /// <summary>
+    /// Введённый номер страницы, ограниченный доступным диапазоном
+    /// </summary>
+    private int JumpValue()
+    {
+        return int.TryParse(jump, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            ? Math.Clamp(value, 1, TotalPages)
+            : Page;
     }
 
     private IEnumerable<int> Pages()
