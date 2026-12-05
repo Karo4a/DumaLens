@@ -1,0 +1,219 @@
+﻿@page "/moderation/quality"
+
+<PageTitle>Качество данных — DumaLens</PageTitle>
+
+<ProtectedContent Roles="Moderator,Administrator">
+    <div class="page-head">
+        <h1>Качество данных</h1>
+        <p class="lead">
+            Разбор карантина, канонизация нераспознанной стадии, привязка номера законопроекта
+            и нормализация заголовка. Каждое исправление фиксируется в аудите и может быть откачено
+            новой записью — исходное значение сохраняется.
+        </p>
+    </div>
+
+    @if (error != null)
+    {
+        <ErrorBlock Message="@error" />
+    }
+
+    @if (success != null)
+    {
+        <div class="banner success">@success</div>
+    }
+
+    <section class="card card-section">
+        <div class="section-head"><h2>Исправление голосования</h2></div>
+        <div class="user-form-grid">
+            <label class="field">
+                <span>Идентификатор голосования на сайте</span>
+                <input class="ctl" @bind="siteId" @bind:event="oninput" inputmode="numeric" />
+            </label>
+            <label class="field">
+                <span>Поле</span>
+                <select class="ctl" @bind="field" @bind:after="OnFieldChanged">
+                    <option value="stage">Стадия</option>
+                    <option value="bill">Номер законопроекта</option>
+                    <option value="title">Заголовок</option>
+                </select>
+            </label>
+            <label class="field field-wide">
+                <span>Новое значение</span>
+                @if (field == "stage")
+                {
+                    <select class="ctl" @bind="value">
+                        <option value="">— выберите стадию —</option>
+                        @foreach (var option in StageOptions)
+                        {
+                            <option value="@option.Token">@option.Label</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <input class="ctl" @bind="value" @bind:event="oninput" />
+                }
+            </label>
+            <label class="field field-wide">
+                <span>Причина</span>
+                <input class="ctl" @bind="reason" @bind:event="oninput" />
+            </label>
+        </div>
+        <button class="btn-primary" type="button" disabled="@busy" @onclick="ApplyAsync">Применить</button>
+        <p class="table-note">Стадия — токен канонического перечня (FirstReading, ThirdReading, …); пустой номер законопроекта отвязывает голосование.</p>
+    </section>
+
+    @if (loading)
+    {
+        <LoadingBlock />
+    }
+    else if (data != null)
+    {
+        <section class="card card-section">
+            <div class="section-head">
+                <h2>Голосования без распознанной стадии</h2>
+                <SectionCount Value="@data.StageUnknownVotes.Count" One="голосование" Few="голосования" Many="голосований" />
+            </div>
+            @if (data.StageUnknownVotes.Count == 0)
+            {
+                <p class="table-note">Все стадии распознаны.</p>
+            }
+            else
+            {
+                <div class="table-scroll is-paged">
+                    <table class="matrix users-table">
+                        <thead>
+                            <tr>
+                                <th class="num">Id сайта</th>
+                                <th>Заголовок</th>
+                                <th>Сырой префикс</th>
+                                <th>Законопроект</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var vote in StagePageItems)
+                            {
+                                <tr>
+                                    <td class="num">@vote.SiteId</td>
+                                    <td><a href="@($"/votes/{vote.SiteId}")">@Truncate(vote.Title, 110)</a></td>
+                                    <td class="muted" title="@vote.StageRaw">@Truncate(vote.StageRaw, 100)</td>
+                                    <td>@vote.BillNumber</td>
+                                    <td>
+                                        <button class="btn-link" @onclick="() => FillStage(vote)">Стадия</button>
+                                        <button class="btn-link" @onclick="() => FillBill(vote)">Номер</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (data.StageUnknownVotes.Count > PageSize)
+                {
+                    <Pager Page="stagePage" TotalCount="data.StageUnknownVotes.Count" PageSize="PageSize"
+                           OnPageChanged="OnStagePageChanged" />
+                }
+            }
+        </section>
+
+        <section class="card card-section">
+            <div class="section-head">
+                <h2>Карантин импорта</h2>
+                <SectionCount Value="@data.Quarantine.Count" One="запись" Few="записи" Many="записей" />
+            </div>
+            @if (data.Quarantine.Count == 0)
+            {
+                <p class="table-note">Карантин пуст.</p>
+            }
+            else
+            {
+                <div class="table-scroll is-paged">
+                    <table class="matrix users-table">
+                        <thead>
+                            <tr>
+                                <th>Источник</th>
+                                <th class="num">Id сайта</th>
+                                <th>Причина</th>
+                                <th class="num">Добавлено</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in QuarantinePageItems)
+                            {
+                                <tr>
+                                    <td>@item.Source</td>
+                                    <td class="num">@item.SiteId</td>
+                                    <td class="muted">@item.Reason</td>
+                                    <td class="num">@UiFormat.Date(item.CreatedAt)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (data.Quarantine.Count > PageSize)
+                {
+                    <Pager Page="quarantinePage" TotalCount="data.Quarantine.Count" PageSize="PageSize"
+                           OnPageChanged="OnQuarantinePageChanged" />
+                }
+            }
+        </section>
+
+        <section class="card card-section">
+            <div class="section-head">
+                <h2>История исправлений</h2>
+                <SectionCount Value="@data.Corrections.Count" One="исправление" Few="исправления" Many="исправлений" />
+            </div>
+            @if (data.Corrections.Count == 0)
+            {
+                <p class="table-note">Исправлений ещё не было.</p>
+            }
+            else
+            {
+                <div class="table-scroll is-paged">
+                    <table class="matrix users-table">
+                        <thead>
+                            <tr>
+                                <th class="num">Объект</th>
+                                <th>Поле</th>
+                                <th>Было</th>
+                                <th>Стало</th>
+                                <th>Причина</th>
+                                <th>Статус</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var correction in CorrectionsPageItems)
+                            {
+                                <tr>
+                                    <td class="num">@correction.EntityId</td>
+                                    <td>@correction.Field</td>
+                                    <td class="muted">@Truncate(correction.OldValue ?? "—", 50)</td>
+                                    <td class="muted">@Truncate(correction.NewValue ?? "—", 50)</td>
+                                    <td class="muted">@correction.Reason</td>
+                                    <td>@(correction.Status == "reverted" ? "откачено" : "применено")</td>
+                                    <td>
+                                        @if (correction.Status != "reverted")
+                                        {
+                                            <div class="user-actions">
+                                                <input class="ctl" style="max-width:150px" placeholder="причина"
+                                                       value="@RevertReason(correction)"
+                                                       @onchange="e => SetRevertReason(correction, e.Value?.ToString())" />
+                                                <button class="btn-link" disabled="@busy" @onclick="() => RevertAsync(correction)">Откатить</button>
+                                            </div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (data.Corrections.Count > PageSize)
+                {
+                    <Pager Page="correctionsPage" TotalCount="data.Corrections.Count" PageSize="PageSize"
+                           OnPageChanged="OnCorrectionsPageChanged" />
+                }
+            }
+        </section>
+    }
+</ProtectedContent>

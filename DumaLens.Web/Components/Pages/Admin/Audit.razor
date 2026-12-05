@@ -1,0 +1,134 @@
+﻿@page "/admin/audit"
+
+<PageTitle>Журнал аудита — DumaLens</PageTitle>
+
+<ProtectedContent Roles="Administrator">
+    <div class="page-head">
+        <h1>Журнал аудита</h1>
+        <p class="lead">
+            Действия Модератора и Администратора с редакционным слоем: создание и объединение тегов,
+            решения по привязкам, правила и исправления нормализации. Журнал только дополняется.
+        </p>
+    </div>
+
+    <div class="card card-section">
+        <div class="audit-filters">
+            <label class="field">
+                <span>Тип объекта</span>
+                <select class="ctl" @bind="entityType">
+                    <option value="">Все</option>
+                    <option value="tag">Тег</option>
+                    <option value="billTag">Привязка к законопроекту</option>
+                    <option value="voteTag">Привязка к голосованию</option>
+                    <option value="tagRule">Правило</option>
+                    <option value="vote">Голосование (исправление)</option>
+                </select>
+            </label>
+            <label class="field">
+                <span>Действие</span>
+                <select class="ctl" @bind="action">
+                    <option value="">Все действия</option>
+                    @foreach (var actionCode in ActionCodes)
+                    {
+                        <option value="@actionCode">@UiFormat.ActionLabel(actionCode)</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>С даты</span>
+                <input class="ctl" type="date" value="@fromDate" @onchange="OnFromDateChanged" />
+            </label>
+            <label class="field">
+                <span>По дату</span>
+                <input class="ctl" type="date" value="@toDate" @onchange="OnToDateChanged" />
+            </label>
+        </div>
+        <div class="filter-actions">
+            <button class="btn-primary" type="button" disabled="@loading" @onclick="SearchAsync">Показать</button>
+            <button class="btn-link" type="button" disabled="@loading" @onclick="ResetAsync">Сбросить</button>
+        </div>
+    </div>
+
+    @if (error != null)
+    {
+        <ErrorBlock Message="@error" />
+    }
+
+    @if (loading)
+    {
+        <LoadingBlock />
+    }
+    else if (data != null)
+    {
+        <section class="card card-section" id="audit-head">
+            <div class="section-head">
+                <h2>Записи</h2>
+                <SectionCount Value="@data.TotalCount" One="запись" Few="записи" Many="записей" />
+            </div>
+            @if (data.Items.Count == 0)
+            {
+                <p class="table-note">Записей не найдено.</p>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="matrix users-table">
+                        <thead>
+                            <tr>
+                                <th class="num">Время</th>
+                                <th>Пользователь</th>
+                                <th>Роль</th>
+                                <th>Действие</th>
+                                <th>Объект</th>
+                                <th>Причина</th>
+                                <th>Снимки</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in data.Items)
+                            {
+                                <tr>
+                                    <td class="num">@UiFormat.DateTimeLabel(item.CreatedAt)</td>
+                                    <td>@(item.UserName ?? "система")</td>
+                                    <td>@UiFormat.RoleLabel(item.Role)</td>
+                                    <td>
+                                        <div class="audit-action">
+                                            <span>@UiFormat.ActionLabel(item.Action)</span>
+                                            <code>@item.Action</code>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(item.EntityLabel))
+                                        {
+                                            @if (!string.IsNullOrWhiteSpace(item.EntityHref))
+                                            {
+                                                <a href="@item.EntityHref">@item.EntityLabel</a>
+                                            }
+                                            else
+                                            {
+                                                <span>@item.EntityLabel</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">@item.EntityType</span> @item.EntityId
+                                        }
+                                    </td>
+                                    <td class="muted">@(string.IsNullOrWhiteSpace(item.Reason) ? "—" : item.Reason)</td>
+                                    <td>
+                                        <details>
+                                            <summary>Показать</summary>
+                                            <pre class="audit-json">до: @UiFormat.PrettyJson(item.BeforeJson)
+после: @UiFormat.PrettyJson(item.AfterJson)</pre>
+                                        </details>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+        <Pager Page="page" TotalCount="data.TotalCount" PageSize="PageSize" OnPageChanged="GoToPageAsync" />
+    }
+</ProtectedContent>

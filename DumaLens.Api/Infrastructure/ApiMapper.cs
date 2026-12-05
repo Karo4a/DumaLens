@@ -6,6 +6,7 @@ using DumaLens.Api.Models.Convocations;
 using DumaLens.Api.Models.Deputies;
 using DumaLens.Api.Models.Factions;
 using DumaLens.Api.Models.Stats;
+using DumaLens.Api.Models.Tags;
 using DumaLens.Api.Models.Users;
 using DumaLens.Api.Models.Votes;
 using DumaLens.Services.Contracts.Models;
@@ -72,5 +73,29 @@ public class ApiMapper : Profile
         CreateMap<ClassifierCatalogModel, ClassifierCatalogApiModel>();
         CreateMap<ClassifierSectionModel, ClassifierSectionApiModel>();
         CreateMap<ThematicBlockModel, ThematicBlockApiModel>();
+        // Редакционные теги (Э11.1)
+        CreateMap<TagModel, TagApiModel>();
+        CreateMap<TagQueueItemModel, TagQueueItemApiModel>();
+        CreateMap<TagModerationPageModel, TagModerationPageApiModel>();
+        CreateMap<CreateTagRequestApiModel, CreateTagModel>();
+        CreateMap<UpdateTagRequestApiModel, UpdateTagModel>();
+        CreateMap<MergeTagRequestApiModel, TagMergeModel>();
+        CreateMap<ArchiveTagRequestApiModel, TagArchiveModel>();
+        CreateMap<RestoreTagRequestApiModel, TagRestoreModel>();
+        CreateMap<TagBindingDecisionRequestApiModel, TagBindingDecisionModel>();
+        CreateMap<ManualTagRequestApiModel, ManualTagModel>();
+        CreateMap<TagRuleModel, TagRuleApiModel>();
+        CreateMap<CreateTagRuleRequestApiModel, CreateTagRuleModel>();
+        CreateMap<UpdateTagRuleRequestApiModel, UpdateTagRuleModel>();
+        CreateMap<ApplyTagRulesRequestApiModel, ApplyTagRulesModel>();
+        CreateMap<TagRuleApplyResultModel, TagRuleApplyResultApiModel>();
+        CreateMap<TagRuleApplyItemModel, TagRuleApplyItemApiModel>();
+        CreateMap<AuditItemModel, AuditItemApiModel>();
+        CreateMap<AuditPageModel, AuditPageApiModel>();
+        CreateMap<QualityPageModel, QualityPageApiModel>();
+        CreateMap<QualityVoteModel, QualityVoteApiModel>();
+        CreateMap<QuarantineItemModel, QuarantineItemApiModel>();
+        CreateMap<CorrectionModel, CorrectionApiModel>();
+        CreateMap<ApplyCorrectionRequestApiModel, ApplyCorrectionModel>();
     }
 }

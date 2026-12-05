@@ -53,6 +53,21 @@ public class SearchVotesRequestApiModel
     public int? ThematicBlock { get; set; }
 
     /// <summary>
+    /// Машинные имена редакционных тегов (повторяющийся ключ, не более 10); по умолчанию объединяются по ИЛИ
+    /// </summary>
+    public ICollection<string> Tags { get; set; } = [];
+
+    /// <summary>
+    /// Режим объединения тегов: all — все перечисленные, иначе — хотя бы один
+    /// </summary>
+    public string? TagsMode { get; set; }
+
+    /// <summary>
+    /// Аспект тегов фильтра: instrument, subject, direction (дополнительное И к тегам)
+    /// </summary>
+    public string? TagAspect { get; set; }
+
+    /// <summary>
     /// Сводка по разделам отрасли (токен: legalBranch)
     /// </summary>
     public string? Summary { get; set; }

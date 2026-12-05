@@ -1,0 +1,96 @@
+﻿@if (Open)
+{
+    <div class="modal-backdrop" @onclick="CloseAsync">
+        <div class="modal @WidthClass" role="dialog" aria-modal="true" aria-labelledby="@TitleId"
+             tabindex="-1" @ref="dialog" @onclick:stopPropagation @onkeydown="OnKeyDownAsync">
+            <div class="modal-head">
+                <h2 id="@TitleId">@Title</h2>
+                <button type="button" class="modal-close" aria-label="Закрыть" @onclick="CloseAsync">×</button>
+            </div>
+            <div class="modal-body">
+                @ChildContent
+            </div>
+            @if (Footer != null)
+            {
+                <div class="modal-foot">
+                    @Footer
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private readonly string TitleId = "modal-title-" + Guid.NewGuid().ToString("N");
+    private ElementReference dialog;
+    private bool wasOpen;
+
+    /// <summary>
+    /// Открыто ли модальное окно
+    /// </summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>
+    /// Заголовок окна
+    /// </summary>
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Дополнительный css-класс ширины
+    /// </summary>
+    [Parameter]
+    public string? WidthClass { get; set; }
+
+    /// <summary>
+    /// Содержимое окна
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// Залипающий футер окна (кнопки действий)
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    /// <summary>
+    /// Закрытие окна: по ×, Esc или клику по подложке
+    /// </summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <inheritdoc cref="ComponentBase.OnAfterRenderAsync(bool)"/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open && !wasOpen)
+        {
+            wasOpen = true;
+            try
+            {
+                await dialog.FocusAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // элемент перерисован — фокус перенесётся при следующем рендере
+            }
+            return;
+        }
+
+        if (!Open)
+        {
+            wasOpen = false;
+        }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await CloseAsync();
+        }
+    }
+}

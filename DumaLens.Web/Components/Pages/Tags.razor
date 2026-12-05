@@ -1,0 +1,60 @@
+﻿@page "/tags"
+
+<PageTitle>Редакционные теги — DumaLens</PageTitle>
+
+<div class="page-head">
+    <h1>Редакционные теги</h1>
+    <p class="lead">
+        Наблюдаемые признаки законопроектов, которые дополняют официальную классификацию СОЗД.
+        В каталоге только теги с утверждёнными привязками; теги с пометкой «экспериментальный»
+        привязываются вручную и не участвуют в автотегировании.
+    </p>
+</div>
+
+@if (loading)
+{
+    <LoadingBlock />
+}
+else if (error != null)
+{
+    <ErrorBlock Message="@error" />
+}
+else if (tags.Count == 0)
+{
+    <EmptyState Message="Тегов пока нет: они появятся после утверждения первых привязок." />
+}
+else
+{
+    @foreach (var group in Groups)
+    {
+        <section class="card tag-section">
+            <div class="section-head">
+                <h2>@AspectTitle(group.Key)</h2>
+                <SectionCount Value="group.Count()" One="тег" Few="тега" Many="тегов" />
+            </div>
+            <p class="table-note">@AspectHint(group.Key)</p>
+            <div class="tag-grid">
+                @foreach (var tag in group)
+                {
+                    <div class="tag-card">
+                        <div class="tag-card-head">
+                            <a href="@($"/search?tags={Uri.EscapeDataString(tag.Slug)}")">@tag.Title</a>
+                            @if (tag.IsExperimental)
+                            {
+                                <span class="badge badge-temp">экспериментальный</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(tag.Description))
+                        {
+                            <p class="tag-card-text">@tag.Description</p>
+                        }
+                        <div class="tag-card-meta">
+                            <span>законопроектов: <b>@tag.BillCount</b></span>
+                            <span>голосований: <b>@tag.VoteCount</b></span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}

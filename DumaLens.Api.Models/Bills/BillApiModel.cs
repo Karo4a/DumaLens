@@ -1,4 +1,6 @@
-﻿namespace DumaLens.Api.Models.Bills;
+﻿using DumaLens.Api.Models.Tags;
+
+namespace DumaLens.Api.Models.Bills;
 
 /// <summary>
 /// Карточка законопроекта с хронологией голосований
@@ -19,6 +21,11 @@ public class BillApiModel
     /// Официальная классификация СОЗД (пустые значения, если карточка не импортирована)
     /// </summary>
     public BillClassificationApiModel Classification { get; set; } = new();
+
+    /// <summary>
+    /// Редакционные теги с approved-привязкой (отдельно от официальной классификации)
+    /// </summary>
+    public IReadOnlyCollection<TagApiModel> Tags { get; set; } = [];
 
     /// <summary>
     /// Голосования по законопроекту в хронологическом порядке

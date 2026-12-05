@@ -1,4 +1,5 @@
-﻿using DumaLens.Entities.Contracts.Enums;
+﻿using DumaLens.Api.Models.Tags;
+using DumaLens.Entities.Contracts.Enums;
 
 namespace DumaLens.Api.Models.Votes;
 

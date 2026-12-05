@@ -1,0 +1,362 @@
+﻿@page "/moderation/tags"
+
+<PageTitle>Модерация тегов — DumaLens</PageTitle>
+
+<ProtectedContent Roles="Moderator,Administrator">
+    <div class="page-head">
+        <h1>Модерация редакционных тегов</h1>
+        <p class="lead">
+            Очередь pending-привязок, справочник тегов и объединение. Каждое действие фиксируется
+            в журнале аудита; привязки не удаляются физически — отклонение меняет статус.
+        </p>
+    </div>
+
+    @if (success != null)
+    {
+        <div class="banner success">@success</div>
+    }
+
+    @if (loading)
+    {
+        <LoadingBlock />
+    }
+    else if (data != null)
+    {
+        <section class="card card-section" id="queue-head">
+            <div class="section-head">
+                <h2>Очередь модерации</h2>
+                <SectionCount Value="@data.QueueTotalCount" One="привязка" Few="привязки" Many="привязок" />
+            </div>
+
+            <div class="queue-filters">
+                <label class="field">
+                    <span>Тег</span>
+                    <select class="ctl" @bind="queueTagId" @bind:after="OnQueueFilterChanged">
+                        <option value="">Все теги</option>
+                        @foreach (var tag in data.Tags.Where(t => t.Status == "active"))
+                        {
+                            <option value="@tag.Id">@tag.Title</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Источник</span>
+                    <select class="ctl" @bind="queueSource" @bind:after="OnQueueFilterChanged">
+                        <option value="">Все источники</option>
+                        <option value="auto_keyword">Правило</option>
+                        <option value="manual">Вручную</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Тип объекта</span>
+                    <select class="ctl" @bind="queueEntityType" @bind:after="OnQueueFilterChanged">
+                        <option value="">Все объекты</option>
+                        <option value="bill">Законопроекты</option>
+                        <option value="vote">Голосования</option>
+                    </select>
+                </label>
+            </div>
+
+            @if (data.Queue.Count == 0)
+            {
+                <p class="table-note">Очередь пуста: под выбранные фильтры pending-привязок нет.</p>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="matrix users-table">
+                        <thead>
+                            <tr>
+                                <th>Объект</th>
+                                <th>Тег</th>
+                                <th>Источник</th>
+                                <th>Совпадение</th>
+                                <th class="num">Уверенность</th>
+                                <th class="num">Создано</th>
+                                <th>Решение</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in data.Queue)
+                            {
+                                var key = Key(item);
+                                <tr>
+                                    <td>
+                                        @if (item.EntityType == "bill")
+                                        {
+                                            <a href="@($"/bills/{Uri.EscapeDataString(item.EntityKey)}")">@item.EntityTitle</a>
+                                        }
+                                        else
+                                        {
+                                            <a href="@($"/votes/{item.EntityKey}")">@Truncate(item.EntityTitle, 80)</a>
+                                        }
+                                    </td>
+                                    <td>@item.TagTitle</td>
+                                    <td>@(item.Source == "auto_keyword" ? "правило" : "вручную")</td>
+                                    <td class="muted" title="@(string.IsNullOrWhiteSpace(item.Justification) ? null : item.Justification)">
+                                        @JustificationLabel(item.Justification)
+                                    </td>
+                                    <td class="num" title="@ConfidenceHint(item)">@ConfidenceLabel(item)</td>
+                                    <td class="num">@UiFormat.Date(item.CreatedAt)</td>
+                                    <td>
+                                        <div class="user-actions">
+                                            <button class="btn-link" disabled="@busy" @onclick="() => ApproveAsync(item)">Подтвердить</button>
+                                            <input class="ctl" style="max-width:170px" placeholder="причина"
+                                                   aria-label="Причина отклонения" aria-required="true"
+                                                   aria-invalid="@(rejectErrors.ContainsKey(key) ? "true" : null)"
+                                                   value="@RejectReason(item)"
+                                                   @onchange="e => SetRejectReason(item, e.Value?.ToString())" />
+                                            <button class="btn-link" disabled="@busy" @onclick="() => RejectAsync(item)">Отклонить</button>
+                                        </div>
+                                        @if (rejectErrors.TryGetValue(key, out var rejectError))
+                                        {
+                                            <div class="row-error" role="alert">@rejectError</div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (data.QueueTotalCount > QueuePageSize)
+                {
+                    <Pager Page="queuePage" TotalCount="data.QueueTotalCount" PageSize="QueuePageSize"
+                           OnPageChanged="OnQueuePageChanged" />
+                }
+            }
+        </section>
+
+        <section class="card card-section">
+            <div class="section-head">
+                <h2>Справочник тегов</h2>
+                <SectionCount Value="@data.Tags.Count" One="тег" Few="тега" Many="тегов" />
+            </div>
+            <div class="table-scroll">
+                <table class="matrix users-table">
+                    <thead>
+                        <tr>
+                            <th>Тег</th>
+                            <th>Машинное имя</th>
+                            <th>Аспект</th>
+                            <th>Статус</th>
+                            <th class="num">Законопроектов</th>
+                            <th class="num">Голосований</th>
+                            <th class="num">В очереди</th>
+                            <th>Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var tag in data.Tags)
+                        {
+                            <tr>
+                                <td>
+                                    @tag.Title
+                                    @if (tag.IsExperimental)
+                                    {
+                                        <span class="badge badge-temp">экспериментальный</span>
+                                    }
+                                </td>
+                                <td><code>@tag.Slug</code></td>
+                                <td>@AspectTitle(tag.Aspect)</td>
+                                <td>@StatusTitle(tag.Status)</td>
+                                <td class="num">@tag.BillCount</td>
+                                <td class="num">@tag.VoteCount</td>
+                                <td class="num">@tag.PendingCount</td>
+                                <td>
+                                    <button id="@($"tag-select-{tag.Id}")" class="btn-link" @onclick="() => Select(tag)">Выбрать</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <Modal Open="@(selected != null)" Title="@($"Тег: {selected?.Title}")" OnClose="CloseSelected">
+            @if (selected != null)
+            {
+                @if (confirmMode == "merge")
+                {
+                    <div class="modal-section">
+                        <h3>Подтвердить объединение</h3>
+                        <p>
+                            Тег «@selected.Title» будет объединён с «@MergeTargetTitle».
+                            Привязки: законопроектов — <b>@selected.BillCount</b>,
+                            голосований — <b>@selected.VoteCount</b>,
+                            в очереди — <b>@selected.PendingCount</b>.
+                            Целевой тег продолжит работать; правила текущего тега остаются в справочнике.
+                        </p>
+                        <p class="table-note">Причина: @mergeReason</p>
+                    </div>
+                    @if (modalError != null)
+                    {
+                        <div class="row-error" role="alert">@modalError</div>
+                    }
+                    <div class="modal-actions">
+                        <button class="btn-ghost" type="button" disabled="@busy" @onclick="CancelConfirm">Назад</button>
+                        <button class="btn-primary" type="button" disabled="@busy" @onclick="MergeAsync">Подтвердить объединение</button>
+                    </div>
+                }
+                else if (confirmMode == "restore")
+                {
+                    <div class="modal-section">
+                        <h3>Подтвердить восстановление</h3>
+                        <p>
+                            Тег «@selected.Title» вернётся в действующие: привязки и правила остаются,
+                            публичный справочник и фильтр поиска снова показывают тег.
+                        </p>
+                        <p class="table-note">Причина: @restoreReason</p>
+                    </div>
+                    @if (modalError != null)
+                    {
+                        <div class="row-error" role="alert">@modalError</div>
+                    }
+                    <div class="modal-actions">
+                        <button class="btn-ghost" type="button" disabled="@busy" @onclick="CancelConfirm">Назад</button>
+                        <button class="btn-primary" type="button" disabled="@busy" @onclick="RestoreAsync">Подтвердить восстановление</button>
+                    </div>
+                }
+                else if (confirmMode == "archive")
+                {
+                    <div class="modal-section">
+                        <h3>Подтвердить архивацию</h3>
+                        <p>
+                            Тег «@selected.Title» перестанет быть видимым; привязки и правила тега
+                            останутся в истории, тег можно вернуть кнопкой «Восстановить».
+                        </p>
+                        <p class="table-note">Причина: @archiveReason</p>
+                    </div>
+                    @if (modalError != null)
+                    {
+                        <div class="row-error" role="alert">@modalError</div>
+                    }
+                    <div class="modal-actions">
+                        <button class="btn-ghost" type="button" disabled="@busy" @onclick="CancelConfirm">Назад</button>
+                        <button class="btn-primary" type="button" disabled="@busy" @onclick="ArchiveAsync">Подтвердить архивацию</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="modal-section">
+                        <h3>Правка</h3>
+                        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                            <div class="user-form-grid">
+                                <label class="field">
+                                    <span>Название</span>
+                                    <input class="ctl" @bind="editTitle" @bind:event="oninput" />
+                                </label>
+                                <label class="field">
+                                    <span>Машинное имя</span>
+                                    <input class="ctl" value="@selected.Slug" disabled />
+                                </label>
+                                <label class="field field-wide">
+                                    <span>Определение</span>
+                                    <input class="ctl" @bind="editDescription" @bind:event="oninput" />
+                                </label>
+                            </div>
+                            <button class="btn-primary" type="submit" disabled="@busy">Сохранить</button>
+                        </form>
+                    </div>
+
+                    @if (selected.Status == "active")
+                    {
+                        <div class="modal-section">
+                            <h3>Объединение</h3>
+                            <p class="table-note">
+                                Привязки копируются на целевой тег без дублей; текущий тег получает статус merged,
+                                его привязки остаются в истории и вне публичной части.
+                            </p>
+                            <div class="user-form-grid">
+                                <label class="field">
+                                    <span>Целевой тег</span>
+                                    <select class="ctl" @bind="mergeTargetId">
+                                        <option value="">— выберите —</option>
+                                        @foreach (var tag in MergeTargets)
+                                        {
+                                            <option value="@tag.Id">@tag.Title</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label class="field">
+                                    <span>Причина</span>
+                                    <input class="ctl" @bind="mergeReason" @bind:event="oninput" />
+                                </label>
+                            </div>
+                            <button class="btn-primary" type="button" disabled="@busy" @onclick="BeginMerge">Объединить</button>
+                        </div>
+
+                        <div class="modal-section">
+                            <h3>Архивация</h3>
+                            <div class="user-form-grid">
+                                <label class="field field-wide">
+                                    <span>Причина</span>
+                                    <input class="ctl" @bind="archiveReason" @bind:event="oninput" />
+                                </label>
+                            </div>
+                            <button class="btn-ghost" type="button" disabled="@busy" @onclick="BeginArchive">Архивировать</button>
+                        </div>
+                    }
+                    else if (selected.Status == "archived")
+                    {
+                        <div class="modal-section">
+                            <h3>Восстановление</h3>
+                            <p class="table-note">
+                                Архивный тег возвращается в действующие: привязки статусов не меняют,
+                                правила тега снова применяются.
+                            </p>
+                            <div class="user-form-grid">
+                                <label class="field field-wide">
+                                    <span>Причина</span>
+                                    <input class="ctl" @bind="restoreReason" @bind:event="oninput" />
+                                </label>
+                            </div>
+                            <button class="btn-primary" type="button" disabled="@busy" @onclick="BeginRestore">Восстановить</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="table-note">Объединённый тег — история слияния: привязки перенесены на целевой тег, восстановление невозможно.</p>
+                    }
+
+                    @if (modalError != null)
+                    {
+                        <div class="row-error" role="alert">@modalError</div>
+                    }
+                }
+            }
+        </Modal>
+
+        <section class="card card-section">
+            <div class="section-head"><h2>Новый тег</h2></div>
+            <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+                <div class="user-form-grid">
+                    <label class="field">
+                        <span>Машинное имя (латиница, дефисы)</span>
+                        <input class="ctl" @bind="createSlug" @bind:event="oninput" autocomplete="off" />
+                    </label>
+                    <label class="field">
+                        <span>Название</span>
+                        <input class="ctl" @bind="createTitle" @bind:event="oninput" autocomplete="off" />
+                    </label>
+                    <label class="field">
+                        <span>Аспект</span>
+                        <select class="ctl" @bind="createAspect">
+                            <option value="instrument">Инструмент</option>
+                            <option value="subject">Предмет</option>
+                            <option value="direction">Направление</option>
+                        </select>
+                    </label>
+                    <label class="field field-wide">
+                        <span>Определение</span>
+                        <input class="ctl" @bind="createDescription" @bind:event="oninput" />
+                    </label>
+                    <div class="field field-check">
+                        <span>Экспериментальный</span>
+                        <label class="check-line"><input type="checkbox" @bind="createExperimental" /> привязки только на модерацию</label>
+                    </div>
+                </div>
+                <button class="btn-primary" type="submit" disabled="@busy">Создать</button>
+            </form>
+        </section>
+    }
+</ProtectedContent>

@@ -238,6 +238,144 @@ internal static class TestData
         };
     }
 
+    /// <summary>
+    /// Публичный справочник тегов: два аспекта, один экспериментальный тег, счётчики
+    /// </summary>
+    public static ICollection<TagApiModel> TagList()
+    {
+        return new List<TagApiModel>
+        {
+            new()
+            {
+                Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                Slug = "fines",
+                Title = "Штрафы",
+                Aspect = "instrument",
+                Description = "Вводит, меняет или отменяет штрафы",
+                Status = "active",
+                BillCount = 12,
+                VoteCount = 20,
+                PendingCount = 2,
+            },
+            new()
+            {
+                Id = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                Slug = "migration",
+                Title = "Миграция",
+                Aspect = "subject",
+                Description = "Миграционный учёт",
+                Status = "active",
+                IsExperimental = true,
+                BillCount = 0,
+                VoteCount = 1,
+            },
+        };
+    }
+
+    /// <summary>
+    /// Страница модерации: справочник и одна pending-привязка из очереди
+    /// </summary>
+    public static TagModerationPageApiModel ModerationPage()
+    {
+        return new TagModerationPageApiModel
+        {
+            Tags = TagList().ToList(),
+            Queue = new List<TagQueueItemApiModel>
+            {
+                new()
+                {
+                    EntityId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                    EntityType = "bill",
+                    EntityKey = "500091-8",
+                    EntityTitle = "500091-8",
+                    TagId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                    TagSlug = "fines",
+                    TagTitle = "Штрафы",
+                    Source = "auto_keyword",
+                    Justification = "Правило «штраф»",
+                    Confidence = 0.85,
+                    EvidenceCount = 2,
+                    CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                },
+            },
+            QueueTotalCount = 1,
+        };
+    }
+
+    /// <summary>
+    /// Экран качества: карантин, голосование без стадии и применённое исправление
+    /// </summary>
+    public static QualityPageApiModel QualityPage()
+    {
+        return new QualityPageApiModel
+        {
+            Quarantine = new List<QuarantineItemApiModel>
+            {
+                new() { Id = Guid.NewGuid(), SiteId = 777, Reason = "Заголовок пуст", CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero) },
+            },
+            StageUnknownVotes = new List<QualityVoteApiModel>
+            {
+                new() { SiteId = 778, Title = "О проекте постановления", Stage = "Unknown", StageRaw = "???" },
+            },
+            Corrections = new List<CorrectionApiModel>
+            {
+                new()
+                {
+                    Id = Guid.Parse("44444444-4444-4444-4444-444444444444"),
+                    EntityType = "vote",
+                    EntityId = "778",
+                    Field = "stage",
+                    OldValue = "Unknown",
+                    NewValue = "FirstReading",
+                    Reason = "Нормализация стадии",
+                    Status = "applied",
+                    CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                },
+            },
+        };
+    }
+
+    /// <summary>
+    /// Журнал аудита: одна запись слияния со снимками до и после
+    /// </summary>
+    public static AuditPageApiModel AuditPage()
+    {
+        return new AuditPageApiModel
+        {
+            TotalCount = 1,
+            Items = new List<AuditItemApiModel>
+            {
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    UserName = "moderator",
+                    Role = "Moderator",
+                    Action = "tag.merge",
+                    EntityType = "tag",
+                    EntityId = "11111111-1111-1111-1111-111111111111",
+                    BeforeJson = "{\"status\":\"active\"}",
+                    AfterJson = "{\"status\":\"merged\"}",
+                    Reason = "Дубликат",
+                    CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                },
+            },
+        };
+    }
+
+    /// <summary>
+    /// Карточка законопроекта с утверждёнными тегами
+    /// </summary>
+    public static BillApiModel BillWithTags()
+    {
+        return new BillApiModel
+        {
+            Number = "500091-8",
+            SozdUrl = "https://sozd.duma.gov.ru/bill/500091-8",
+            Votes = new List<BillVoteApiModel>(),
+            Tags = TagList().ToList(),
+        };
+    }
+
     private static double? Pct(int count, int total)
     {
         return total > 0 ? Math.Round((double)count / total * 100, 2) : null;

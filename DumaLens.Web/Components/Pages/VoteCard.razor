@@ -32,6 +32,19 @@ else if (vote != null)
         </div>
     </div>
 
+    @if (vote.Tags is { Count: > 0 })
+    {
+        <div class="card-section card">
+            <div class="section-head"><h2>Редакционные теги</h2></div>
+            <div class="mini-factions">
+                @foreach (var tag in vote.Tags)
+                {
+                    <a class="chip" href="@($"/search?tags={Uri.EscapeDataString(tag.Slug)}")" title="@tag.Description">@tag.Title</a>
+                }
+            </div>
+        </div>
+    }
+
     <FactionStatsTable Stats="vote.FactionStats" />
 
     <div class="card-section card">

@@ -1,0 +1,29 @@
+<span class="section-count">
+    <b>@UiFormat.Number(Value)</b> @UiFormat.Plural(Value, One, Few, Many)
+</span>
+
+@code {
+    /// <summary>
+    /// Количество записей в секции
+    /// </summary>
+    [Parameter]
+    public int Value { get; set; }
+
+    /// <summary>
+    /// Форма существительного для одного элемента
+    /// </summary>
+    [Parameter]
+    public string One { get; set; } = "запись";
+
+    /// <summary>
+    /// Форма существительного для двух-четырёх элементов
+    /// </summary>
+    [Parameter]
+    public string Few { get; set; } = "записи";
+
+    /// <summary>
+    /// Форма существительного для пяти и более элементов
+    /// </summary>
+    [Parameter]
+    public string Many { get; set; } = "записей";
+}

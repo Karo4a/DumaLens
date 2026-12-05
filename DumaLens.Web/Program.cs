@@ -3,6 +3,7 @@ using DumaLens.Web.Components;
 using DumaLens.Web.Infrastructure;
 using DumaLens.Web.Services;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace DumaLens.Web;
 
@@ -20,6 +21,9 @@ public partial class Program
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
         builder.Services.AddAuthorizationCore();
+        // Стабильное имя приложения DataProtection: purpose не зависит от content root,
+        // поэтому запуск через dotnet run, из папки bin или публикации не рвёт токены браузера
+        builder.Services.AddDataProtection().SetApplicationName("DumaLens.Web");
 
         var apiBaseUrl = builder.Configuration.GetValue<string>("ApiSettings:BaseUrl")
             ?? throw new InvalidOperationException("ApiSettings:BaseUrl is not configured");
@@ -59,6 +63,12 @@ public partial class Program
             new StatsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IClassifiersClient>(sp =>
             new ClassifiersClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
+        builder.Services.AddScoped<ITagsClient>(sp =>
+            new TagsClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
+        builder.Services.AddScoped<IModerationClient>(sp =>
+            new ModerationClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
+        builder.Services.AddScoped<IAuditClient>(sp =>
+            new AuditClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
 
         var app = builder.Build();
         if (!app.Environment.IsDevelopment())

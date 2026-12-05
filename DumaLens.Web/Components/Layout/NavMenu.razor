@@ -12,16 +12,32 @@
             <NavLink class="nav-link" href="/convocations" Match="NavLinkMatch.Prefix">Созывы</NavLink>
             <NavLink class="nav-link" href="/factions" Match="NavLinkMatch.Prefix">Фракции</NavLink>
             <NavLink class="nav-link" href="/deputies" Match="NavLinkMatch.Prefix">Депутаты</NavLink>
+            <NavLink class="nav-link" href="/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
+            <AuthorizeView Roles="Moderator,Administrator">
+                <details class="nav-dropdown">
+                    <summary class="nav-link nav-dropdown-toggle">Модерация <span aria-hidden="true">▾</span></summary>
+                    <div class="nav-dropdown-menu">
+                        <NavLink class="nav-dropdown-item" href="/moderation/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
+                        <NavLink class="nav-dropdown-item" href="/moderation/quality" Match="NavLinkMatch.Prefix">Качество данных</NavLink>
+                    </div>
+                </details>
+            </AuthorizeView>
         </nav>
         <div class="nav-right">
             <ThemeToggle />
             <AuthorizeView>
                 <Authorized>
-                    <NavLink class="nav-link" href="/profile" Match="NavLinkMatch.Prefix">@(context.User.Identity?.Name ?? "Профиль")</NavLink>
-                    <AuthorizeView Roles="Administrator" Context="adminContext">
-                        <NavLink class="nav-link" href="/admin/users" Match="NavLinkMatch.Prefix">Пользователи</NavLink>
-                    </AuthorizeView>
-                    <button class="nav-link nav-logout" @onclick="LogoutAsync">Выйти</button>
+                    <details class="nav-dropdown nav-account">
+                        <summary class="nav-link nav-dropdown-toggle">@(context.User.Identity?.Name ?? "Профиль") <span aria-hidden="true">▾</span></summary>
+                        <div class="nav-dropdown-menu">
+                            <NavLink class="nav-dropdown-item" href="/profile" Match="NavLinkMatch.Prefix">Профиль</NavLink>
+                            <AuthorizeView Roles="Administrator" Context="adminContext">
+                                <NavLink class="nav-dropdown-item" href="/admin/users" Match="NavLinkMatch.Prefix">Пользователи</NavLink>
+                                <NavLink class="nav-dropdown-item" href="/admin/audit" Match="NavLinkMatch.Prefix">Аудит</NavLink>
+                            </AuthorizeView>
+                            <button class="nav-dropdown-item nav-logout" @onclick="LogoutAsync">Выйти</button>
+                        </div>
+                    </details>
                 </Authorized>
                 <NotAuthorized>
                     <NavLink class="nav-link" href="/login" Match="NavLinkMatch.Prefix">Войти</NavLink>

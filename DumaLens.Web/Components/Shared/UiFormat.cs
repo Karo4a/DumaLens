@@ -1,5 +1,7 @@
 ﻿using DumaLens.Api.Client;
 using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 
 namespace DumaLens.Web.Components.Shared;
 
@@ -50,6 +52,71 @@ public static class UiFormat
             _ => many,
         };
     }
+
+    /// <summary>
+    /// Русская подпись роли пользователя
+    /// </summary>
+    public static string RoleLabel(string? role)
+    {
+        return role switch
+        {
+            "Administrator" => "Администратор",
+            "Moderator" => "Модератор",
+            "User" => "Пользователь",
+            "System" => "Система",
+            _ => role ?? "—",
+        };
+    }
+
+    /// <summary>
+    /// Русская подпись кода действия аудита
+    /// </summary>
+    public static string ActionLabel(string? action)
+    {
+        return action switch
+        {
+            "tag.create" => "Создание тега",
+            "tag.update" => "Изменение тега",
+            "tag.merge" => "Объединение тегов",
+            "tag.archive" => "Архивация тега",
+            "tag.approve" => "Подтверждение привязки",
+            "tag.reject" => "Отклонение привязки",
+            "tag.attach" => "Ручная привязка",
+            "tag.rule.create" => "Создание правила",
+            "tag.rule.update" => "Изменение правила",
+            "tag.rule.apply" => "Применение правил",
+            "correction.apply" => "Исправление данных",
+            "correction.revert" => "Откат исправления",
+            _ => action ?? "—",
+        };
+    }
+
+    /// <summary>
+    /// Читаемый JSON: снятое экранирование юникода и отступы (для снимков аудита)
+    /// </summary>
+    public static string PrettyJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return "—";
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return JsonSerializer.Serialize(document.RootElement, PrettyJsonOptions).Replace("\r\n", "\n");
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+
+    private static readonly JsonSerializerOptions PrettyJsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     /// <summary>
     /// Дата в формате ДД.ММ.ГГГГ

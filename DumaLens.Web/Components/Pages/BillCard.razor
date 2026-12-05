@@ -98,6 +98,23 @@ else if (bill != null)
     }
 
     <div class="card-section card">
+        <div class="section-head"><h2>Редакционные теги</h2></div>
+        @if (bill.Tags is null || bill.Tags.Count == 0)
+        {
+            <p class="table-note">Утверждённых тегов пока нет.</p>
+        }
+        else
+        {
+            <div class="mini-factions">
+                @foreach (var tag in bill.Tags ?? [])
+                {
+                    <a class="chip" href="@($"/search?tags={Uri.EscapeDataString(tag.Slug)}")" title="@tag.Description">@tag.Title</a>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="card-section card">
         <div class="section-head"><h2>Хронология голосований</h2></div>
         @if (bill.Votes.Count == 0)
         {

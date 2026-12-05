@@ -31,6 +31,9 @@ public partial class Search : ComponentBase, IDisposable
     private IClassifiersClient Classifiers { get; set; } = default!;
 
     [Inject]
+    private ITagsClient Tags { get; set; } = default!;
+
+    [Inject]
     private NavigationManager Nav { get; set; } = default!;
 
     [Inject]
@@ -40,6 +43,7 @@ public partial class Search : ComponentBase, IDisposable
     private IReadOnlyList<ConvocationApiModel> convocations = [];
     private IReadOnlyList<ClassifierSectionApiModel> legalBranches = [];
     private IReadOnlyList<ThematicBlockApiModel> thematicBlocks = [];
+    private IReadOnlyList<TagApiModel> publicTags = [];
     private List<FactionConditionUi> conditions = [];
 
     private string q = string.Empty;
@@ -51,6 +55,9 @@ public partial class Search : ComponentBase, IDisposable
     private string outcome = string.Empty;
     private string legalBranch = string.Empty;
     private int? thematicBlock;
+    private List<string> selectedTags = [];
+    private string tagAspect = string.Empty;
+    private bool tagsModeAll;
     private bool summaryBranch;
     private string sort = "dateDesc";
     private int page = 1;
@@ -128,6 +135,23 @@ public partial class Search : ComponentBase, IDisposable
         {
             legalBranches = [];
             thematicBlocks = [];
+        }
+
+        try
+        {
+            publicTags = (await Tags.GetAllAsync()).OrderBy(tag => tag.Title, StringComparer.CurrentCulture).ToList();
+        }
+        catch (ApiException)
+        {
+            publicTags = [];
+        }
+        catch (HttpRequestException)
+        {
+            publicTags = [];
+        }
+        catch (TaskCanceledException)
+        {
+            publicTags = [];
         }
     }
 
@@ -255,6 +279,9 @@ public partial class Search : ComponentBase, IDisposable
         outcome = string.Empty;
         legalBranch = string.Empty;
         thematicBlock = null;
+        selectedTags = [];
+        tagAspect = string.Empty;
+        tagsModeAll = false;
         summaryBranch = false;
         sort = "dateDesc";
         page = 1;
@@ -311,6 +338,10 @@ public partial class Search : ComponentBase, IDisposable
                 NullIfEmpty(outcome),
                 NullIfEmpty(legalBranch),
                 thematicBlock,
+                selectedTags.Count > 0 ? selectedTags : null,
+                tagsModeAll ? "all" : null,
+                // API: tagAspect без tags — 422; пустой фильтр не отправляем вовсе
+                selectedTags.Count > 0 ? NullIfEmpty(tagAspect) : null,
                 summaryBranch ? "legalBranch" : null,
                 sort,
                 page,
@@ -366,6 +397,24 @@ public partial class Search : ComponentBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Включает или выключает тег в фильтре (не более десяти, как в контракте API)
+    /// </summary>
+    private void ToggleTag(string slug, ChangeEventArgs args)
+    {
+        if (args.Value is true)
+        {
+            if (!selectedTags.Contains(slug) && selectedTags.Count < 10)
+            {
+                selectedTags.Add(slug);
+            }
+        }
+        else
+        {
+            selectedTags.Remove(slug);
+        }
+    }
+
     private void ParseUrl()
     {
         var uri = Nav.ToAbsoluteUri(Nav.Uri);
@@ -386,6 +435,21 @@ public partial class Search : ComponentBase, IDisposable
         outcome = Get(map, "outcome");
         legalBranch = Get(map, "legalBranch");
         thematicBlock = int.TryParse(Get(map, "thematicBlock"), CultureInfo.InvariantCulture, out var topic) ? topic : null;
+        selectedTags = query.TryGetValue("tags", out var tagValues)
+            ? tagValues
+                .Where(slug => !string.IsNullOrWhiteSpace(slug))
+                .Select(slug => slug!.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .Take(10)
+                .ToList()
+            : [];
+        tagAspect = selectedTags.Count == 0 ? string.Empty : Get(map, "tagAspect");
+        if (selectedTags.Count == 0 && !string.IsNullOrEmpty(Get(map, "tagAspect")))
+        {
+            warning ??= "Аспект тегов учитывается только с выбранными тегами — фильтр по аспекту не применён.";
+        }
+
+        tagsModeAll = string.Equals(Get(map, "tagsMode"), "all", StringComparison.OrdinalIgnoreCase);
         summaryBranch = string.Equals(Get(map, "summary"), "legalBranch", StringComparison.OrdinalIgnoreCase);
         sort = string.IsNullOrEmpty(Get(map, "sort")) ? "dateDesc" : Get(map, "sort");
         // Сортировка по релевантности без текста — невалидное состояние из ссылки: откатываемся на дату
@@ -499,6 +563,16 @@ public partial class Search : ComponentBase, IDisposable
             parameters["thematicBlock"] = thematicBlock.Value.ToString(CultureInfo.InvariantCulture);
         }
 
+        if (!string.IsNullOrEmpty(tagAspect) && selectedTags.Count > 0)
+        {
+            parameters["tagAspect"] = tagAspect;
+        }
+
+        if (tagsModeAll)
+        {
+            parameters["tagsMode"] = "all";
+        }
+
         if (summaryBranch)
         {
             parameters["summary"] = "legalBranch";
@@ -525,7 +599,13 @@ public partial class Search : ComponentBase, IDisposable
             parameters[prefix + "basis"] = c.Basis;
         }
 
-        return QueryHelpers.AddQueryString("/search", parameters);
+        var pairs = new List<KeyValuePair<string, string?>>(parameters);
+        foreach (var tag in selectedTags)
+        {
+            pairs.Add(new KeyValuePair<string, string?>("tags", tag));
+        }
+
+        return QueryHelpers.AddQueryString("/search", pairs);
     }
 
     /// <summary>
@@ -703,6 +783,16 @@ public partial class Search : ComponentBase, IDisposable
             var block = thematicBlocks.FirstOrDefault(item => item.Id == thematicBlock.Value);
             parts.Add("тематический блок: " + (block?.Name ?? thematicBlock.Value.ToString(CultureInfo.InvariantCulture)));
         }
+        if (selectedTags.Count > 0)
+        {
+            var titles = selectedTags
+                .Select(slug => publicTags.FirstOrDefault(tag => tag.Slug == slug)?.Title ?? slug);
+            parts.Add("теги: " + string.Join(", ", titles) + (tagsModeAll ? " (все)" : string.Empty));
+        }
+        if (!string.IsNullOrEmpty(tagAspect) && selectedTags.Count > 0)
+        {
+            parts.Add("аспект тегов: " + TagAspectText(tagAspect));
+        }
         if (conditions.Count > 0)
         {
             parts.Add("фракционных условий: " + conditions.Count.ToString(CultureInfo.InvariantCulture));
@@ -714,6 +804,15 @@ public partial class Search : ComponentBase, IDisposable
         parts.Add("сортировка: " + SortText(sort));
         return "Фильтры: " + string.Join(" · ", parts) + ".";
     }
+
+    private static string TagAspectText(string value)
+        => value switch
+        {
+            "instrument" => "инструмент",
+            "subject" => "предмет",
+            "direction" => "направление",
+            _ => value,
+        };
 
     private static string StageText(string value)
     {

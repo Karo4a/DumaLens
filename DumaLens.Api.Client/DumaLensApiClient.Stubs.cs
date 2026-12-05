@@ -217,3 +217,74 @@ public partial class VotesClient
     protected virtual Task ProcessResponseAsync(HttpClient client, HttpResponseMessage response, CancellationToken cancellationToken)
         => Task.CompletedTask;
 }
+/// <summary>
+/// Заглушки для методов PrepareRequestAsync и ProcessResponseAsync клиента TagsClient
+/// </summary>
+public partial class TagsClient
+{
+    /// <summary>
+    /// Вызывается перед отправкой HTTP-запроса (с финальным URL)
+    /// </summary>
+    protected virtual Task PrepareRequestAsync(HttpClient client, HttpRequestMessage request, string url, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Вызывается перед отправкой HTTP-запроса (с построителем URL)
+    /// </summary>
+    protected virtual Task PrepareRequestAsync(HttpClient client, HttpRequestMessage request, StringBuilder urlBuilder, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Вызывается после получения HTTP-ответа
+    /// </summary>
+    protected virtual Task ProcessResponseAsync(HttpClient client, HttpResponseMessage response, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+}
+
+/// <summary>
+/// Заглушки для методов PrepareRequestAsync и ProcessResponseAsync клиента ModerationClient
+/// </summary>
+public partial class ModerationClient
+{
+    /// <summary>
+    /// Вызывается перед отправкой HTTP-запроса (с финальным URL)
+    /// </summary>
+    protected virtual Task PrepareRequestAsync(HttpClient client, HttpRequestMessage request, string url, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Вызывается перед отправкой HTTP-запроса (с построителем URL)
+    /// </summary>
+    protected virtual Task PrepareRequestAsync(HttpClient client, HttpRequestMessage request, StringBuilder urlBuilder, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Вызывается после получения HTTP-ответа
+    /// </summary>
+    protected virtual Task ProcessResponseAsync(HttpClient client, HttpResponseMessage response, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+}
+
+/// <summary>
+/// Заглушки для методов PrepareRequestAsync и ProcessResponseAsync клиента AuditClient
+/// </summary>
+public partial class AuditClient
+{
+    /// <summary>
+    /// Вызывается перед отправкой HTTP-запроса (с финальным URL)
+    /// </summary>
+    protected virtual Task PrepareRequestAsync(HttpClient client, HttpRequestMessage request, string url, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Вызывается перед отправкой HTTP-запроса (с построителем URL)
+    /// </summary>
+    protected virtual Task PrepareRequestAsync(HttpClient client, HttpRequestMessage request, StringBuilder urlBuilder, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
+    /// <summary>
+    /// Вызывается после получения HTTP-ответа
+    /// </summary>
+    protected virtual Task ProcessResponseAsync(HttpClient client, HttpResponseMessage response, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+}

@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using System.Security.Cryptography;
 
 namespace DumaLens.Web.Services;
 
@@ -69,6 +70,26 @@ public class ClientTokenStore : IClientTokenStore
         {
             // Пререндер: JS-интероп недоступен
             return null;
+        }
+        catch (CryptographicException)
+        {
+            // Ключ DataProtection сменился (перезапуск с другим key ring/приложением):
+            // старые токены нечитаемы — это равносильно «токена нет», чистим обе записи
+            await ResetAsync();
+            return null;
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        try
+        {
+            await storage.DeleteAsync(AccessTokenKey);
+            await storage.DeleteAsync(RefreshTokenKey);
+        }
+        catch (InvalidOperationException)
+        {
+            // Пререндер: JS-интероп недоступен
         }
     }
 }

@@ -76,6 +76,35 @@
                     }
                 </select>
             </label>
+            <label class="field">
+                <span>Аспект тегов</span>
+                <select class="ctl" @bind="tagAspect" disabled="@(selectedTags.Count == 0)"
+                        title="Аспект применяется вместе с выбранными тегами">
+                    <option value="">Любой</option>
+                    <option value="instrument">Инструмент</option>
+                    <option value="subject">Предмет</option>
+                    <option value="direction">Направление</option>
+                </select>
+            </label>
+            <div class="field field-wide">
+                <span>Редакционные теги</span>
+                @if (publicTags.Count == 0)
+                {
+                    <span class="hint">Теги появятся в фильтре после утверждения привязок</span>
+                }
+                else
+                {
+                    <div class="mini-factions">
+                        @foreach (var tag in publicTags)
+                        {
+                            <label class="chip" title="@tag.Description">
+                                <input type="checkbox" checked="@selectedTags.Contains(tag.Slug)" @onchange="e => ToggleTag(tag.Slug, e)" />
+                                @tag.Title
+                            </label>
+                        }
+                    </div>
+                }
+            </div>
         </div>
 
         <ConditionBuilder @bind-Conditions="conditions" Factions="factions" />
@@ -84,6 +113,10 @@
             <label class="check-line">
                 <input type="checkbox" @bind="summaryBranch" />
                 <span>Сводка по разделам отрасли</span>
+            </label>
+            <label class="check-line">
+                <input type="checkbox" @bind="tagsModeAll" />
+                <span>Все выбранные теги</span>
             </label>
             <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
         </div>

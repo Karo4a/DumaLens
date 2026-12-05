@@ -57,3 +57,48 @@ window.dlSelectText = function (element) {
         element.select();
     }
 };
+
+// Закрытие выпадающих меню шапки по клику вне и Esc
+document.addEventListener('click', function (event) {
+    document.querySelectorAll('details.nav-dropdown[open]').forEach(function (item) {
+        if (!item.contains(event.target)) {
+            item.open = false;
+        }
+    });
+});
+
+document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+        document.querySelectorAll('details.nav-dropdown[open]').forEach(function (item) {
+            item.open = false;
+        });
+    }
+});
+
+// После выбора пункта меню закрываем его (навигация Blazor без перезагрузки)
+document.addEventListener('click', function (event) {
+    const target = event.target;
+    if (!target || !target.closest) {
+        return;
+    }
+    const item = target.closest('.nav-dropdown-menu a, .nav-dropdown-menu button');
+    if (item) {
+        const details = item.closest('details.nav-dropdown');
+        if (details) {
+            details.open = false;
+        }
+    }
+});
+
+// Фокус на элемент по селектору (возврат фокуса после закрытия модального окна)
+window.dlFocus = function (selector) {
+    const element = document.querySelector(selector);
+    if (element && typeof element.focus === 'function') {
+        element.focus();
+    }
+};
+
+// Обновление адреса без навигации (фильтры в URL)
+window.dlReplaceUrl = function (url) {
+    window.history.replaceState(null, '', url);
+};

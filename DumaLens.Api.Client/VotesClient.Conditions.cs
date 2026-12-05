@@ -21,6 +21,9 @@ public partial interface IVotesClient
     /// <param name="outcome">Итог (accepted/rejected/unknown)</param>
     /// <param name="legalBranch">Код отрасли законодательства (030.000.000)</param>
     /// <param name="thematicBlock">Идентификатор тематического блока (62698–62703)</param>
+    /// <param name="tags">Машинные имена редакционных тегов (повторяющийся ключ)</param>
+    /// <param name="tagsMode">Режим объединения тегов: all или any</param>
+    /// <param name="tagAspect">Аспект тегов: instrument, subject, direction</param>
     /// <param name="summary">Сводка по разделам отрасли (legalBranch)</param>
     /// <param name="sort">Сортировка (dateDesc/dateAsc/relevance/acceptCountDesc)</param>
     /// <param name="page">Номер страницы</param>
@@ -28,7 +31,7 @@ public partial interface IVotesClient
     /// <param name="factionConditions">Фракционные условия (комбинируются И)</param>
     /// <param name="cancellationToken">Токен отмены</param>
     /// <returns>Страница результатов поиска</returns>
-    Task<VoteSearchResultApiModel> SearchWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, string? summary, string? sort, int? page, int? pageSize, IEnumerable<FactionConditionRequestApiModel>? factionConditions, CancellationToken cancellationToken = default);
+    Task<VoteSearchResultApiModel> SearchWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, string? sort, int? page, int? pageSize, IEnumerable<FactionConditionRequestApiModel>? factionConditions, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -40,7 +43,7 @@ public partial class VotesClient
     /// Поиск голосований: фракционные условия передаются индексными ключами FactionConditions[i].*
     /// (сгенерированный SearchAsync сериализует условия через ToString, что API не связывает)
     /// </summary>
-    public async Task<VoteSearchResultApiModel> SearchWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, string? summary, string? sort, int? page, int? pageSize, IEnumerable<FactionConditionRequestApiModel>? factionConditions, CancellationToken cancellationToken = default)
+    public async Task<VoteSearchResultApiModel> SearchWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, string? sort, int? page, int? pageSize, IEnumerable<FactionConditionRequestApiModel>? factionConditions, CancellationToken cancellationToken = default)
     {
         var urlBuilder = new StringBuilder();
         if (!string.IsNullOrEmpty(_baseUrl))
@@ -74,6 +77,16 @@ public partial class VotesClient
             AppendParam(urlBuilder, "ThematicBlock", thematicBlock.Value.ToString(CultureInfo.InvariantCulture));
         }
 
+        if (tags != null)
+        {
+            foreach (var tag in tags)
+            {
+                AppendParam(urlBuilder, "Tags", tag);
+            }
+        }
+
+        AppendParam(urlBuilder, "TagsMode", tagsMode);
+        AppendParam(urlBuilder, "TagAspect", tagAspect);
         AppendParam(urlBuilder, "Summary", summary);
         AppendParam(urlBuilder, "Sort", sort);
         if (page.HasValue)
