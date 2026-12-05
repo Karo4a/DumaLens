@@ -19,14 +19,15 @@ public class ClassifierReadRepository : IClassifierReadRepository, IRepositoryAn
         this.reader = reader;
     }
 
-    Task<IReadOnlyCollection<ClassifierSectionDbModel>> IClassifierReadRepository.GetTopLevelSections(CancellationToken cancellationToken)
+    Task<IReadOnlyCollection<ClassifierSectionDbModel>> IClassifierReadRepository.GetAllSections(CancellationToken cancellationToken)
         => reader.Read<ClassifierCode>()
-            .Where(x => x.Level == 1)
             .OrderBy(x => x.Code)
             .Select(x => new ClassifierSectionDbModel
             {
                 Code = x.Code,
                 Title = x.Name,
+                Level = x.Level,
+                ParentCode = x.ParentCode,
             })
             .ToReadOnlyCollectionAsync(cancellationToken);
 }

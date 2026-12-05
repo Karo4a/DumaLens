@@ -8,9 +8,9 @@ namespace DumaLens.Repositories.Contracts.ReadRepositories;
 public interface IClassifierReadRepository
 {
     /// <summary>
-    /// Возвращает разделы верхнего уровня классификатора правовых актов (код и название)
+    /// Возвращает все коды классификатора правовых актов (разделы, подразделы и третий уровень)
     /// </summary>
     /// <param name="cancellationToken">Токен отмены</param>
-    /// <returns>Разделы, упорядоченные по коду</returns>
-    Task<IReadOnlyCollection<ClassifierSectionDbModel>> GetTopLevelSections(CancellationToken cancellationToken);
+    /// <returns>Коды с уровнем и родителем, упорядоченные по коду</returns>
+    Task<IReadOnlyCollection<ClassifierSectionDbModel>> GetAllSections(CancellationToken cancellationToken);
 }

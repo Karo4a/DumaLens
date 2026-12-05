@@ -22,7 +22,7 @@ public class ClassifierService : IClassifierService, IServiceAnchor
 
     async Task<ClassifierCatalogModel> IClassifierService.GetCatalog(CancellationToken cancellationToken)
     {
-        var sections = await classifierReadRepository.GetTopLevelSections(cancellationToken);
+        var sections = await classifierReadRepository.GetAllSections(cancellationToken);
         return new ClassifierCatalogModel
         {
             LegalBranches = sections
@@ -30,6 +30,8 @@ public class ClassifierService : IClassifierService, IServiceAnchor
                 {
                     Code = section.Code,
                     Title = section.Title,
+                    Level = section.Level,
+                    ParentCode = section.ParentCode,
                 })
                 .ToList(),
             ThematicBlocks = ThematicBlocksDefault.All

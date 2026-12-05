@@ -4449,6 +4449,18 @@ namespace DumaLens.Api.Client
         [System.Text.Json.Serialization.JsonPropertyName("title")]
         public string Title { get; set; }
 
+        /// <summary>
+        /// Уровень кода: 1 — раздел, 2 — подраздел, 3 — третий уровень
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("level")]
+        public int Level { get; set; }
+
+        /// <summary>
+        /// Код родителя (null у раздела верхнего уровня)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("parentCode")]
+        public string ParentCode { get; set; }
+
     }
 
     /// <summary>
