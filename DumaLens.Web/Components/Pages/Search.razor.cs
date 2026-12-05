@@ -2,6 +2,7 @@
 using DumaLens.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
 using System.Globalization;
@@ -15,6 +16,7 @@ namespace DumaLens.Web.Components.Pages;
 public partial class Search : ComponentBase, IDisposable
 {
     private const int DefaultPageSize = 20;
+    private const int SummaryPreviewCount = 6;
 
     [Inject]
     private IVotesClient Votes { get; set; } = default!;
@@ -56,6 +58,13 @@ public partial class Search : ComponentBase, IDisposable
     private VoteSearchResultApiModel? result;
     private bool loading = true;
     private string? error;
+    private List<string> errorDetails = [];
+    private string? warning;
+    private bool summaryExpanded;
+    private double? pendingCollapseHeight;
+    private double pendingCollapseScroll;
+    private ScrollMode pendingScroll = ScrollMode.None;
+    private double savedScrollY;
     private string? lastUrl;
     private int searchSequence;
 
@@ -176,15 +185,66 @@ public partial class Search : ComponentBase, IDisposable
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await JS.InvokeVoidAsync("dlPaintSliders");
+        await ApplyPendingScrollAsync();
+        await CompensateCollapseAsync();
     }
 
-    private void ApplySearch()
+    /// <summary>
+    /// Пагинация: к началу списка; поиск и сброс фильтров: на прежнем месте
+    /// </summary>
+    private async Task ApplyPendingScrollAsync()
+    {
+        if (pendingScroll == ScrollMode.None || loading || result == null)
+        {
+            return;
+        }
+        var mode = pendingScroll;
+        pendingScroll = ScrollMode.None;
+        try
+        {
+            if (mode == ScrollMode.Results)
+            {
+                await JS.InvokeVoidAsync("dlScrollToAnchor", "results-head");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("dlSetScrollY", savedScrollY);
+            }
+        }
+        catch (JSException)
+        {
+            // Прокрутка — улучшение; без неё страница останется на текущем месте
+        }
+    }
+
+    /// <summary>
+    /// Компенсация прыжка после свёртывания сводки, если блок выше вьюпорта
+    /// </summary>
+    private async Task CompensateCollapseAsync()
+    {
+        if (pendingCollapseHeight is not { } height)
+        {
+            return;
+        }
+        pendingCollapseHeight = null;
+        try
+        {
+            await JS.InvokeVoidAsync("dlCollapseDelta", "summary-block", height, pendingCollapseScroll);
+        }
+        catch (JSException)
+        {
+            // Компенсация — улучшение; без неё контент просто сдвинется вверх
+        }
+    }
+
+    private async Task ApplySearch()
     {
         page = 1;
+        await PrepareScrollAsync(ScrollMode.Preserve);
         Nav.NavigateTo(BuildUrl());
     }
 
-    private void ResetFilters()
+    private async Task ResetFilters()
     {
         q = string.Empty;
         convocation = null;
@@ -199,22 +259,25 @@ public partial class Search : ComponentBase, IDisposable
         sort = "dateDesc";
         page = 1;
         conditions = [];
+        await PrepareScrollAsync(ScrollMode.Preserve);
         Nav.NavigateTo("/search");
     }
 
     /// <summary>
     /// Клик по разделу сводки добавляет фильтр по отрасли, сохраняя остальные условия
     /// </summary>
-    private void FilterByBranch(string topCode)
+    private async Task FilterByBranch(string topCode)
     {
         legalBranch = topCode + ".000.000";
         page = 1;
+        await PrepareScrollAsync(ScrollMode.Preserve);
         Nav.NavigateTo(BuildUrl());
     }
 
     private async Task OnPageChanged(int newPage)
     {
         page = newPage;
+        pendingScroll = ScrollMode.Results;
         Nav.NavigateTo(BuildUrl());
         await Task.CompletedTask;
     }
@@ -224,6 +287,7 @@ public partial class Search : ComponentBase, IDisposable
         var sequence = ++searchSequence;
         loading = true;
         error = null;
+        errorDetails = [];
         try
         {
             var requestConditions = conditions
@@ -264,7 +328,8 @@ public partial class Search : ComponentBase, IDisposable
             if (sequence == searchSequence)
             {
                 result = null;
-                error = "Ошибка фильтров: " + string.Join("; ", ex.Result?.Errors?.Select(e => e.Message) ?? []);
+                error = "Проверьте параметры поиска";
+                errorDetails = ex.Result?.Errors?.Select(item => item.Message).ToList() ?? [];
             }
         }
         catch (ApiException ex)
@@ -272,7 +337,8 @@ public partial class Search : ComponentBase, IDisposable
             if (sequence == searchSequence)
             {
                 result = null;
-                error = "Не удалось выполнить поиск (код " + ex.StatusCode + ").";
+                error = "Не удалось выполнить поиск";
+                errorDetails = [$"Код ответа сервиса: {ex.StatusCode}."];
             }
         }
         catch (HttpRequestException)
@@ -310,6 +376,7 @@ public partial class Search : ComponentBase, IDisposable
             map[kv.Key] = kv.Value.ToString();
         }
 
+        warning = null;
         q = Get(map, "q");
         convocation = int.TryParse(Get(map, "convocation"), out var conv) ? conv : null;
         dateFrom = Get(map, "dateFrom");
@@ -321,6 +388,12 @@ public partial class Search : ComponentBase, IDisposable
         thematicBlock = int.TryParse(Get(map, "thematicBlock"), CultureInfo.InvariantCulture, out var topic) ? topic : null;
         summaryBranch = string.Equals(Get(map, "summary"), "legalBranch", StringComparison.OrdinalIgnoreCase);
         sort = string.IsNullOrEmpty(Get(map, "sort")) ? "dateDesc" : Get(map, "sort");
+        // Сортировка по релевантности без текста — невалидное состояние из ссылки: откатываемся на дату
+        if (sort == "relevance" && string.IsNullOrWhiteSpace(q))
+        {
+            sort = "dateDesc";
+            warning = "Сортировка по релевантности доступна только с текстовым запросом — показана сортировка по дате.";
+        }
         page = int.TryParse(Get(map, "page"), out var p) && p > 0 ? p : 1;
 
         var parsed = new Dictionary<int, FactionConditionUi>();
@@ -453,6 +526,125 @@ public partial class Search : ComponentBase, IDisposable
         }
 
         return QueryHelpers.AddQueryString("/search", parameters);
+    }
+
+    /// <summary>
+    /// Запрошенная страница вне выдачи: результатов нет, но всего их больше нуля
+    /// </summary>
+    private bool PageOutOfRange => result != null && page > 1 && result.Items.Count == 0 && result.TotalCount > 0;
+
+    /// <summary>
+    /// Номер последней страницы текущей выдачи
+    /// </summary>
+    private int LastPage => result == null || result.PageSize <= 0
+        ? 1
+        : Math.Max(1, (result.TotalCount + result.PageSize - 1) / result.PageSize);
+
+    /// <summary>
+    /// Готовит режим прокрутки перед навигацией: сохранить позицию или перейти к началу списка
+    /// </summary>
+    private async Task PrepareScrollAsync(ScrollMode mode)
+    {
+        pendingScroll = mode;
+        if (mode != ScrollMode.Preserve)
+        {
+            return;
+        }
+        try
+        {
+            savedScrollY = await JS.InvokeAsync<double>("dlGetScrollY");
+        }
+        catch (JSException)
+        {
+            pendingScroll = ScrollMode.None;
+        }
+    }
+
+    /// <summary>
+    /// Разворачивает или сворачивает сводку по разделам
+    /// </summary>
+    private async Task ToggleSummaryAsync()
+    {
+        if (summaryExpanded)
+        {
+            try
+            {
+                var bottom = await JS.InvokeAsync<double>("dlBlockBottom", "summary-block");
+                var height = await JS.InvokeAsync<double>("dlBlockHeight", "summary-block");
+                if (bottom <= 0)
+                {
+                    pendingCollapseHeight = height;
+                    pendingCollapseScroll = await JS.InvokeAsync<double>("dlGetScrollY");
+                }
+            }
+            catch (JSException)
+            {
+                pendingCollapseHeight = null;
+            }
+        }
+        summaryExpanded = !summaryExpanded;
+    }
+
+    /// <summary>
+    /// Чипы сводки: в свёрнутом виде — топ по убыванию количества
+    /// </summary>
+    private IEnumerable<VoteBranchSummaryApiModel> VisibleBranches =>
+        summaryExpanded || result?.BranchSummary == null
+            ? result?.BranchSummary ?? []
+            : result.BranchSummary.Take(SummaryPreviewCount);
+
+    /// <summary>
+    /// В сводке больше разделов, чем помещается в превью
+    /// </summary>
+    private bool SummaryHasMore =>
+        result?.BranchSummary != null && result.BranchSummary.Count > SummaryPreviewCount;
+
+    /// <summary>
+    /// Сколько разделов скрыто в свёрнутом виде
+    /// </summary>
+    private int HiddenBranchesCount =>
+        result?.BranchSummary == null || summaryExpanded
+            ? 0
+            : Math.Max(0, result.BranchSummary.Count - SummaryPreviewCount);
+
+    /// <summary>
+    /// Пояснение к сводке: скрыто в свёрнутом виде, если есть что разворачивать
+    /// </summary>
+    private bool ShowSummaryNote => summaryExpanded || HiddenBranchesCount == 0;
+
+    /// <summary>
+    /// Режим прокрутки после навигации
+    /// </summary>
+    private enum ScrollMode
+    {
+        /// <summary>Не трогать прокрутку</summary>
+        None,
+
+        /// <summary>Сохранить позицию (поиск, сброс фильтров)</summary>
+        Preserve,
+
+        /// <summary>К началу списка результатов (пагинация)</summary>
+        Results,
+    }
+
+    /// <summary>
+    /// Переход к первой странице выдачи
+    /// </summary>
+    /// <summary>
+    /// Enter в строке запроса запускает поиск: форма заменена контейнером ради комбобокса отраслей
+    /// </summary>
+    private async Task OnQueryKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await ApplySearch();
+        }
+    }
+
+    private void GoToFirstPage()
+    {
+        page = 1;
+        Nav.NavigateTo(BuildUrl());
     }
 
     private static string Get(Dictionary<string, string> map, string key)

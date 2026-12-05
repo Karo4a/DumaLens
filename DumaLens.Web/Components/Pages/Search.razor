@@ -7,10 +7,10 @@
     <p class="lead">Полнотекстовый поиск, фильтры и фракционные условия (объединяются по И). Состояние фильтров сохраняется в ссылке.</p>
 </div>
 
-<form @onsubmit="ApplySearch" @onsubmit:preventDefault>
+<div class="filters-wrap">
     <div class="search-bar">
-        <input class="search-input" type="search" @bind="q" placeholder="Поиск по названиям голосований… (необязательно при поиске по фракциям)" />
-        <button class="btn-primary" type="submit">Найти</button>
+        <input class="search-input" type="search" @bind="q" @bind:event="oninput" @onkeydown="OnQueryKeyDown" placeholder="Поиск по названиям голосований… (необязательно при поиске по фракциям)" />
+        <button class="btn-primary" type="button" @onclick="ApplySearch">Найти</button>
     </div>
 
     <div class="filters card">
@@ -62,16 +62,10 @@
                     <option value="unknown">Неизвестно</option>
                 </select>
             </label>
-            <label class="field field-wide">
+            <div class="field field-wide">
                 <span>Отрасль законодательства</span>
-                <select class="ctl" @bind="legalBranch">
-                    <option value="">Любая</option>
-                    @foreach (var branch in legalBranches)
-                    {
-                        <option value="@branch.Code">@branch.Code — @branch.Title</option>
-                    }
-                </select>
-            </label>
+                <BranchPicker Codes="legalBranches" @bind-Value="legalBranch" />
+            </div>
             <label class="field">
                 <span>Тематический блок</span>
                 <select class="ctl" @bind="thematicBlock">
@@ -94,7 +88,7 @@
             <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
         </div>
     </div>
-</form>
+</div>
 
 <div class="print-filters">@PrintFilterSummary()</div>
 
@@ -102,53 +96,115 @@
 {
     <LoadingBlock />
 }
-else if (error != null)
+else
 {
-    <ErrorBlock Message="@error" />
-}
-else if (result != null)
-{
-    @if (result.BranchSummary is { Count: > 0 })
+    @if (error != null)
     {
-        <div class="card card-section">
+        <div class="banner error">
+            <div class="banner-title">@error</div>
+            @if (errorDetails.Count > 0)
+            {
+                <ul class="banner-list">
+                    @foreach (var detail in errorDetails)
+                    {
+                        <li>@detail</li>
+                    }
+                </ul>
+            }
+            <div class="banner-actions">
+                <button type="button" class="btn-ghost" @onclick="RunSearch">Повторить</button>
+                <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
+            </div>
+        </div>
+    }
+
+    @if (warning != null)
+    {
+        <div class="banner warning">@warning</div>
+    }
+
+    @if (result is { BranchSummary.Count: > 0 })
+    {
+        <div class="card card-section summary-block" id="summary-block">
             <div class="section-head">
                 <h2>Сводка по разделам отрасли</h2>
-                <span class="mini-legend">все разделы найденных голосований; у законопроекта их может быть несколько, поэтому сумма может превышать общее число</span>
+                @if (SummaryHasMore)
+                {
+                    <button type="button" class="btn-link" aria-expanded="@(summaryExpanded ? "true" : "false")" @onclick="ToggleSummaryAsync">
+                        @(summaryExpanded ? "Свернуть" : $"Развернуть все ({result.BranchSummary.Count})")
+                    </button>
+                }
             </div>
             <div class="mini-factions">
-                @foreach (var branch in result.BranchSummary ?? [])
+                @foreach (var branch in VisibleBranches)
                 {
                     <button type="button" class="chip" aria-pressed="@(legalBranch == branch.TopCode + ".000.000" ? "true" : "false")" @onclick="() => FilterByBranch(branch.TopCode)">@branch.Title — <b>@UiFormat.Number(branch.Count)</b></button>
                 }
+                @if (HiddenBranchesCount > 0 && !summaryExpanded)
+                {
+                    <button type="button" class="chip chip-more" title="Показать ещё @UiFormat.Number(HiddenBranchesCount) разделов"
+                            @onclick="ToggleSummaryAsync">+@UiFormat.Number(HiddenBranchesCount)</button>
+                }
+            </div>
+            @if (ShowSummaryNote)
+            {
+                <p class="mini-legend summary-note">все разделы найденных голосований; у законопроекта их может быть несколько, поэтому сумма может превышать общее число</p>
+            }
+        </div>
+    }
+
+    @if (result != null || error != null)
+    {
+        <div class="results-head" id="results-head">
+            <div class="results-count">
+                @if (result != null)
+                {
+                    <text>Найдено <b>@UiFormat.Number(result.TotalCount)</b> @UiFormat.Plural(result.TotalCount, "голосование", "голосования", "голосований")</text>
+                }
+                else
+                {
+                    <span class="muted">Результаты не обновлены</span>
+                }
+            </div>
+            <label class="sort">
+                Сортировка:
+                <select class="ctl" @bind="sort" @bind:after="ApplySearch">
+                    <option value="dateDesc">по дате ↓</option>
+                    <option value="dateAsc">по дате ↑</option>
+                    <option value="relevance" disabled="@string.IsNullOrWhiteSpace(q)">по релевантности</option>
+                    <option value="acceptCountDesc">по числу «за» ↓</option>
+                </select>
+            </label>
+        </div>
+    }
+
+    @if (PageOutOfRange)
+    {
+        <div class="banner warning">
+            <div class="banner-title">Страница @(page) вне диапазона: всего @LastPage @UiFormat.Plural(LastPage, "страница", "страницы", "страниц").</div>
+            <div class="banner-actions">
+                <button type="button" class="btn-ghost" @onclick="GoToFirstPage">К первой странице</button>
             </div>
         </div>
     }
-
-    <div class="results-head">
-        <div class="results-count">Найдено <b>@UiFormat.Number(result.TotalCount)</b> @UiFormat.Plural(result.TotalCount, "голосование", "голосования", "голосований")</div>
-        <label class="sort">
-            Сортировка:
-            <select class="ctl" @bind="sort" @bind:after="ApplySearch">
-                <option value="dateDesc">по дате ↓</option>
-                <option value="dateAsc">по дате ↑</option>
-                <option value="relevance">по релевантности</option>
-                <option value="acceptCountDesc">по числу «за» ↓</option>
-            </select>
-        </label>
-    </div>
-
-    @if (result.Items.Count == 0)
+    else if (result != null)
     {
-        <EmptyState Message="По заданным условиям ничего не найдено." />
-    }
-    else
-    {
-        <div class="results">
-            @foreach (var v in result.Items)
-            {
-                <VoteRow Vote="v" />
-            }
-        </div>
-        <Pager Page="result.Page" TotalCount="result.TotalCount" PageSize="result.PageSize" OnPageChanged="OnPageChanged" />
+        @if (result.Items.Count == 0)
+        {
+            <EmptyState Message="По заданным условиям ничего не найдено." />
+            <div class="empty-actions">
+                <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
+            </div>
+        }
+        else
+        {
+            <div class="results">
+                @foreach (var v in result.Items)
+                {
+                    <VoteRow Vote="v" />
+                }
+            </div>
+            <Pager Page="result.Page" TotalCount="result.TotalCount" PageSize="result.PageSize" OnPageChanged="OnPageChanged" />
+        }
     }
 }

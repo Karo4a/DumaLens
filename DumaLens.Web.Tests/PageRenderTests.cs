@@ -89,6 +89,20 @@ public class PageRenderTests
     }
 
     [Fact]
+    public async Task Search_RendersBranchPickerWithSearch()
+    {
+        using var factory = new WebTestFactory();
+        SetupReferences(factory);
+        SetupSearch(factory);
+
+        var html = await GetHtml(factory, "/search");
+
+        html.Should().Contain("branch-picker");
+        html.Should().Contain("role=\"combobox\"");
+        html.Should().Contain("Отрасль законодательства");
+    }
+
+    [Fact]
     public async Task VoteCard_RendersMatrixAndDeputies()
     {
         using var factory = new WebTestFactory();
@@ -253,6 +267,42 @@ public class PageRenderTests
         var html = await GetHtml(factory, "/");
         html.Should().Contain("Сервис поиска недоступен.");
         html.Should().Contain("VIII созыв");
+    }
+
+    [Fact]
+    public async Task Search_QueryStringKeepsSearchTabActive()
+    {
+        using var factory = new WebTestFactory();
+        SetupReferences(factory);
+        SetupSearch(factory);
+
+        var html = await GetHtml(factory, "/search?q=" + Uri.EscapeDataString("алкоголь"));
+
+        html.Should().Contain("href=\"/search\" class=\"nav-link active\"", "вкладка «Поиск» активна и при строке запроса");
+    }
+
+    [Fact]
+    public async Task Search_PagerHasJumpInput()
+    {
+        using var factory = new WebTestFactory();
+        SetupReferences(factory);
+        SetupSearch(factory);
+
+        var html = await GetHtml(factory, "/search?q=" + Uri.EscapeDataString("алкоголь") + "&page=3");
+
+        html.Should().Contain("class=\"page-input\"");
+        html.Should().Contain("aria-current=\"page\"");
+    }
+
+    [Fact]
+    public async Task FactionCard_KeepsFactionsTabActive()
+    {
+        using var factory = new WebTestFactory();
+        factory.Factions.Setup(f => f.GetCardAsync("ER")).ReturnsAsync(TestData.Faction("ER", "Единая Россия"));
+
+        var html = await GetHtml(factory, "/factions/ER");
+
+        html.Should().Contain("href=\"/factions\" class=\"nav-link active\"", "вкладка «Фракции» активна на карточке");
     }
 
     [Fact]
