@@ -115,9 +115,7 @@
         }
         catch (ApiException exception)
         {
-            error = exception.StatusCode == 401
-                ? "Неверный логин или пароль"
-                : ApiErrorText.Describe(exception);
+            error = ApiErrorText.Describe(exception, "Неверный логин или пароль");
         }
         catch (HttpRequestException)
         {

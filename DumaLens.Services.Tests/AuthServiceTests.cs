@@ -370,8 +370,9 @@ public sealed class AuthServiceTests : AuthTestBase
         (await unknown.Should().ThrowAsync<DumaLensUnauthorizedException>()).Which.Message.Should().Be(expected);
         var wrong = () => Auth.Login(new LoginModel { Login = "reader", Password = "WrongPassword1" }, CancellationToken.None);
         (await wrong.Should().ThrowAsync<DumaLensUnauthorizedException>()).Which.Message.Should().Be(expected);
-        var blocked = () => Auth.Login(new LoginModel { Login = "blocked", Password = DefaultPassword }, CancellationToken.None);
-        (await blocked.Should().ThrowAsync<DumaLensUnauthorizedException>()).Which.Message.Should().Be(expected);
+        // Блокировка с неверным паролем не раскрывает состояние учётной записи
+        var blockedWrong = () => Auth.Login(new LoginModel { Login = "blocked", Password = "WrongPassword1" }, CancellationToken.None);
+        (await blockedWrong.Should().ThrowAsync<DumaLensUnauthorizedException>()).Which.Message.Should().Be(expected);
 
         for (var i = 0; i < Options.MaxFailedLoginAttempts; i++)
         {
@@ -380,6 +381,19 @@ public sealed class AuthServiceTests : AuthTestBase
         }
         var locked = () => Auth.Login(new LoginModel { Login = "reader", Password = DefaultPassword }, CancellationToken.None);
         (await locked.Should().ThrowAsync<DumaLensUnauthorizedException>()).Which.Message.Should().Be(expected);
+    }
+
+    /// <summary>
+    /// Заблокированная учётная запись с верным паролем сообщает о блокировке — владелец пароля уже знает о ней
+    /// </summary>
+    [SkippableFact]
+    public async Task LoginBlockedWithValidPasswordShouldReportBlocked()
+    {
+        SkipIfUnavailable();
+        await SeedUser("blocked", blocked: true);
+        var act = () => Auth.Login(new LoginModel { Login = "blocked", Password = DefaultPassword }, CancellationToken.None);
+        (await act.Should().ThrowAsync<DumaLensUnauthorizedException>())
+            .Which.Message.Should().Be("Учётная запись заблокирована. Обратитесь к администратору");
     }
 
     /// <summary>

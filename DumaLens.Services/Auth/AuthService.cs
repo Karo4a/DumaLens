@@ -25,6 +25,7 @@ public class AuthService : IAuthService, IServiceAnchor
 {
     private const int MaxConcurrencyRetries = 2;
     private const string GenericLoginError = "Неверный логин или пароль";
+    private const string BlockedLoginError = "Учётная запись заблокирована. Обратитесь к администратору";
 
     private readonly IValidateService validateService;
     private readonly IUserReadRepository userReadRepository;
@@ -74,11 +75,7 @@ public class AuthService : IAuthService, IServiceAnchor
             BurnDummyVerification(model.Password);
             throw new DumaLensUnauthorizedException(GenericLoginError);
         }
-        // Единое сообщение для всех причин отказа: существование и состояние учётной записи не раскрываются
-        if (user.Blocked)
-        {
-            throw new DumaLensUnauthorizedException(GenericLoginError);
-        }
+        // До проверки пароля — единое сообщение: существование логина и временная блокировка не раскрываются
         var now = dateTimeProvider.UtcNow();
         if (IsLockedOut(user, now))
         {
@@ -88,6 +85,11 @@ public class AuthService : IAuthService, IServiceAnchor
         {
             await RegisterFailedAttempt(user, now, cancellationToken);
             throw new DumaLensUnauthorizedException(GenericLoginError);
+        }
+        // Пароль верный: состояние учётной записи уже не тайна для владельца — сообщаем о блокировке
+        if (user.Blocked)
+        {
+            throw new DumaLensUnauthorizedException(BlockedLoginError);
         }
         return await IssueSessionWithRetry(user, now, resetAttempts: true, cancellationToken);
     }

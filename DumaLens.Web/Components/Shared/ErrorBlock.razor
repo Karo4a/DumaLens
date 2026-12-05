@@ -1,4 +1,10 @@
-﻿<div class="state-block error" role="alert">@Message</div>
+<div class="state-block error" role="alert">@Message</div>
+@if (!string.IsNullOrEmpty(ActionHref))
+{
+    <div class="state-action">
+        <a class="btn-link" href="@ActionHref">@ActionText</a>
+    </div>
+}
 
 @code {
     /// <summary>
@@ -6,4 +12,16 @@
     /// </summary>
     [Parameter]
     public string Message { get; set; } = "Не удалось загрузить данные.";
+
+    /// <summary>
+    /// Ссылка действия под сообщением (например, возврат к списку)
+    /// </summary>
+    [Parameter]
+    public string? ActionHref { get; set; }
+
+    /// <summary>
+    /// Подпись ссылки действия
+    /// </summary>
+    [Parameter]
+    public string? ActionText { get; set; }
 }

@@ -16,10 +16,12 @@ using DumaLens.Services.Contracts;
 using DumaLens.Services.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
@@ -51,6 +53,23 @@ public class Program
         {
             controllers.AddControllersAsServices();
         }
+
+        // Единый контракт ошибок параметров: 422 { errors: [{ field, message }] } вместо ProblemDetails 400
+        builder.Services.Configure<ApiBehaviorOptions>(options =>
+        {
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var errors = context.ModelState
+                    .Where(item => item.Value?.Errors.Count > 0)
+                    .SelectMany(item => item.Value!.Errors.Select(_ => new
+                    {
+                        field = item.Key,
+                        message = $"Некорректное значение параметра «{item.Key}»",
+                    }))
+                    .ToList();
+                return new UnprocessableEntityObjectResult(new { errors });
+            };
+        });
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(c =>
         {
@@ -196,6 +215,16 @@ public class Program
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                }
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new { message = "Слишком много запросов. Повторите позже" }, cancellationToken);
+            };
             options.AddPolicy(AuthController.LoginRateLimitPolicy, CreateFixedWindowPartition);
             options.AddPolicy(AuthController.ChangePasswordRateLimitPolicy, CreateFixedWindowPartition);
             return;
