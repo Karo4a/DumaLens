@@ -205,9 +205,9 @@ ImportQuarantine — журнал аномалий импорта
 
 | Таблица | Ключевые поля | Индексы |
 |---|---|---|
-| `Tags` | `Slug`, `Title`, `Aspect` (`instrument`/`subject`/`direction`; `assessment` зарезервирован), `Sentiment` (nullable; только для `assessment`), `Description`, `Status` тега (`active`/`merged`/`archived`), `MergedIntoTagId` | unique `Slug`; индекс `Aspect`; индекс `Status` |
-| `VoteTags` / `BillTags` | `VoteId`/`BillId`, `TagId`, `Status` (статус привязки: `pending`/`approved`/`rejected`), `Source`, `AssignedBy`, `Justification`, `MethodVersion`, `ReviewedBy`, `ReviewedAt` | PK (`VoteId`/`BillId`, `TagId`); индекс (`TagId`, `Status`) — по замеру |
-| `TagRules` | `TagId`, `Pattern`, `Field`, `Enabled`, `CreatedBy`, `LastRunAt` | индекс `TagId`; индекс `Enabled` |
+| `Tags` | `Slug`, `Title`, `Aspect` (`instrument`/`subject`/`direction`; `assessment` зарезервирован), `Sentiment` (nullable; только для `assessment`), `Description`, `Status` тега (`active`/`merged`/`archived`), `MergedIntoTagId`, `IsExperimental` (три тега стартового набора: правила разрешены, привязки только `pending`, автоутверждения нет) | unique `Slug`; индекс `Aspect`; индекс `Status` |
+| `VoteTags` / `BillTags` | `VoteId`/`BillId`, `TagId`, `Status` (статус привязки: `pending`/`approved`/`rejected`), `Source`, `AssignedBy`, `Justification`, `Confidence` (уверенность auto-привязки), `EvidenceCount`, `MethodVersion`, `ReviewedBy`, `ReviewedAt` | PK (`VoteId`/`BillId`, `TagId`); индекс (`TagId`, `Status`) — очередь модерации и счётчики тега (создан миграцией `EditorialTags`) |
+| `TagRules` | `TagId`, `Pattern`, `ExcludePattern`, `ContextStems` (`text[]`), `ContextWindow`, `Weight`, `Field`, `Enabled`, `CreatedBy`, `LastRunAt`, `MethodVersion` (миграции `TagRulesPrecision`, `TagRulesRefinements`, `TagRulesRuleLevelFixes`, `TagRulesSecondWave`, `TagRulesThirdWave`, `TagRulesFourthWave`, `TagRulesFifthWave`); `Enabled` — признак оператора, при merge/archive не меняется | индекс `TagId`; индекс `Enabled` |
 | `BillImportances` | `BillId` (PK), `ExpertScore`, `ExpertJustification`, `ExpertAssessedBy`, `ExpertAssessedAt`, `MethodologyVersion`; `PublicScore`/`FinalScore`/`VotesCount` — резерв (null) | PK `BillId`; индекс `ExpertScore` |
 | `ImportanceVotes` | `BillId`, `UserId`, `Score` 1–5 — резерв варианта B, в A не создаётся | PK (`BillId`, `UserId`) |
 | `AuditEntries` | `UserId`, `Role`, `Action`, `EntityType`, `EntityId`, `BeforeJson`, `AfterJson`, `Reason`, `CreatedAt` | индекс (`EntityType`, `EntityId`), `CreatedAt`; только добавление записей |
@@ -215,6 +215,8 @@ ImportQuarantine — журнал аномалий импорта
 | `Collections` | `OwnerId`, `Name`, `Description`, аудит | индекс `OwnerId`; unique (`OwnerId`, `Name`) |
 | `CollectionItems` | `CollectionId`, `ItemType` (`vote`/`bill`), `ItemKey` | unique (`CollectionId`, `ItemType`, `ItemKey`); индекс `CollectionId` |
 | `DataCorrections` | `EntityType`, `EntityId`, `Field`, `OldValue`, `NewValue`, `Reason`, `Status`, `CreatedBy`, `ReviewedBy` | индекс (`EntityType`, `EntityId`), `Status` |
+
+Строковые токены редакционного слоя в API — строчные (`instrument`, `active`, `manual`, `auto_keyword`, `applied`); преобразование имён перечислений C# выполняет `TagTokens`, чтобы БД, JSON и UI не расходились.
 
 Пользователи и роли (база заложена на Э1, включена на Э9; подробно — [07-security.md](07-security.md), реализация — [13-e9-auth.md](13-e9-auth.md)):
 
@@ -246,7 +248,7 @@ AND EXISTS (SELECT 1 FROM "VoteFactionStats" s
 
 - Несколько условий — несколько EXISTS (И). Проценты предпосчитаны → фильтр не сканирует `DeputyVotes`.
 - Официальные признаки (v1.1): `EXISTS` по `BillLegalBranches` по `Code`; для кода верхнего уровня (`xxx.000.000`) — по `TopCode` (первые три цифры); `EXISTS` по `BillThematicBlocks` по `TopicId`; индексы (`Code`), (`TopCode`), (`TopicId`). Префиксный `LIKE` не используется: путь в карточке неполный, верхний раздел хранится вычисленным.
-- Теги (v1.1): `EXISTS` по `VoteTags` (своё голосование) или `BillTags` (через `Votes.BillId`, наследование) со статусом привязки `approved` и `Tags.Status = 'active'`; несколько slug — ИЛИ, `tagsMode=all` — И; `tagAspect` — дополнительное И. Прямой запрос обслуживает PK (`VoteId`/`BillId`, `TagId`); индекс (`TagId`, `Status`) вводится только по результату замера. Тональность — с аспектом `assessment` (вариант B).
+- Теги (v1.1): `EXISTS` по `VoteTags` (своё голосование) или `BillTags` (через `Votes.BillId`, наследование) со статусом привязки `approved` и `Tags.Status = 'active'`; несколько slug — ИЛИ, `tagsMode=all` — И; `tagAspect` — дополнительное И. Прямой запрос обслуживает PK (`VoteId`/`BillId`, `TagId`); индекс (`TagId`, `Status`) заведён миграцией `EditorialTags` (очередь pending и счётчики), его достаточность подтверждается замером при росте данных. Строки выдачи получают approved-теги одним пакетным запросом по `VoteId` с наследованием от законопроекта (без N+1). Тональность — с аспектом `assessment` (вариант B).
 - Экспертная важность (v1.2): `JOIN BillImportances` по `BillId` для `minExpertImportance`; голосования без `BillId` в фильтр не попадают; сортировка `importanceDesc` — `ExpertScore DESC NULLS LAST`; индекс `ExpertScore`.
 - Сводка по разделам (`summary=legalBranch`): `GROUP BY TopCode` по отфильтрованной выборке без `LIMIT/OFFSET`; голосование учитывается в каждом разделе своей отрасли, поэтому сумма счётчиков может превышать `totalCount`.
 - Пагинация — `ORDER BY … LIMIT/OFFSET` с составным индексом под сортировку; при глубоких страницах — keyset (на этапе оптимизации, если p95 не достигает цели).

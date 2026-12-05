@@ -46,7 +46,7 @@
 
 ### 4.3. Модератор — куратор аналитического слоя
 
-- **Справочник тегов**: создание, переименование, объединение, архивация; статусы `active`/`merged`/`archived`.
+- **Справочник тегов**: создание, переименование, объединение, архивация и восстановление; статусы `active`/`merged`/`archived`.
 - **Правила автотегирования**: regex/ключевые слова по заголовку; результат — `pending`, а не сразу публикация.
 - **Очередь модерации**: `approve`/`reject` привязок с обязательной причиной; пакетные операции.
 - **Ручная разметка**: привязка тега Модератором сразу `approved`, но с записью в аудит.
@@ -119,8 +119,9 @@
 
 ### 5.5. Объединение и архивация
 
-- При объединении привязки копируются на целевой тег, дубликаты схлопываются по ключу; старый тег получает `merged`, его привязки остаются в истории и вне публичной части.
-- Архивация не удаляет привязки: они остаются в истории, но не участвуют в публичных фильтрах.
+- При объединении привязки копируются на целевой тег, дубликаты схлопываются по ключу; при совпадении побеждает старший статус (`approved > pending > rejected`) с переносом обоснования, рецензента и уверенности; старый тег получает `merged`, его привязки остаются в истории и вне публичной части.
+- Архивация не удаляет привязки: они остаются в истории, но не участвуют в публичных фильтрах. Архивация обратима (`restore`); объединение — нет: привязки уже перенесены, `unmerge` вне этапа.
+- Правила тегов при объединении и архивации не выключаются: применение отбирает только правила `active`-тегов.
 - Физическое удаление тегов и привязок не выполняется.
 
 ## 6. Экспертная важность
@@ -166,7 +167,7 @@
 | `Reason` | обязательная причина для reject/merge/correction |
 | `CreatedAt` | время |
 
-- Журнал аудита доступен Администратору; Модератор видит свои действия в истории привязок и очереди.
+- Журнал аудита доступен Администратору. В Э11.1 Модератор видит очередь `pending` с обоснованием; отдельного экрана истории решений (`approved`/`rejected`) нет — это ограничение зафиксировано в [20-e11-acceptance.md](20-e11-acceptance.md).
 - Аннотации не удаляются физически: `rejected`/`archived`/`merged` сохраняются.
 - Исправления нормализации (`DataCorrections`) хранят старое и новое значение, автора, причину и статус (`applied`/`reverted`); откат — новая запись, не удаление.
 - Аудит не пишется в потоковые таблицы (`DeputyVotes`, `VoteFactionStats`) — только в редакционный слой.
@@ -192,25 +193,25 @@
 
 - `GET /api/tags` — `active`-теги, у которых есть хотя бы одна привязка `approved`, со счётчиками `billCount`/`voteCount` (с наследованием);
 - `GET /api/bills/{number}` — поле `classification` (отрасль, тематический блок, форма, комитеты, программа) с источником и датой импорта; отдельного эндпоинта нет;
-- `GET /api/bills/{number}/importance` — экспертная оценка;
-- фильтры поиска: `tags` (повторяемый slug, не более 10; ИЛИ, `tagsMode=all` — все перечисленные), `tagAspect` (дополнительное И), `legalBranch`, `thematicBlock`, `minExpertImportance`, `summary=legalBranch`; сортировка `importanceDesc`; фильтр по тональности — с вариантом B.
+- `GET /api/bills/{number}/importance` — экспертная оценка (Э12);
+- фильтры поиска: `tags` (повторяемый slug, не более 10; ИЛИ, `tagsMode=all` — все перечисленные), `tagAspect` (дополнительное И), `legalBranch`, `thematicBlock`, `summary=legalBranch`; `minExpertImportance` и сортировка `importanceDesc` — Э12; фильтр по тональности — с вариантом B.
 
 Модератор (политика `Moderator`):
 
-- `POST/PUT /api/tags`, `POST /api/tags/{id}/merge`, `POST /api/tags/{id}/archive`;
-- `GET /api/moderation/tags` — справочник тегов (включая `merged`/`archived`) и очередь `pending`;
-- `POST /api/moderation/tags/{id}/approve|reject`;
-- `POST /api/votes/{id}/tags`, `POST /api/bills/{number}/tags`;
-- `GET/POST/PUT /api/tag-rules`, `POST /api/tag-rules/apply`;
-- `PUT /api/bills/{number}/importance`;
-- `GET /api/moderation/quarantine`, `POST /api/moderation/quarantine/{id}/resolve`;
-- `PUT /api/moderation/votes/{id}/stage`, `PUT /api/moderation/votes/{id}/bill`, `PUT /api/moderation/votes/{id}/title` (исправления с аудитом).
+- `POST /api/tags`, `PUT /api/tags/{id}`, `POST /api/tags/{id}/merge`, `POST /api/tags/{id}/archive`, `POST /api/tags/{id}/restore` (реализовано в Э11.1);
+- `GET /api/moderation/tags` — справочник тегов (включая `merged`/`archived`) и очередь `pending` с постраничной навигацией и фильтрами `tagId`/`source`/`entityType`/`minConfidence`;
+- `POST /api/moderation/bindings/approve`, `POST /api/moderation/bindings/reject`;
+- `POST /api/tags/votes/{id}`, `POST /api/tags/bills/{number}`;
+- `/api/moderation/tag-rules` — `GET`, `POST`, `PUT /{id}`, `POST /apply` (правила и массовое применение);
+- `PUT /api/bills/{number}/importance` (Э12);
+- `GET /api/moderation/quality` — карантин, голосования без стадии, история исправлений;
+- `POST /api/moderation/corrections`, `POST /api/moderation/corrections/{id}/revert` (исправления с аудитом и откатом).
 
 Администратор:
 
-- `GET /api/admin/audit`; управление пользователями и ролями (есть); операции импорта/кроулера — CLI, не HTTP.
+- `GET /api/admin/audit` — фильтры по типу объекта, коду действия и периоду (`from`/`to`, `yyyy-MM-dd`), постраничная навигация; управление пользователями и ролями (есть); операции импорта/кроулера — CLI, не HTTP.
 
-Пользователь (владелец):
+Пользователь (владелец, Э12):
 
 - `GET/POST/PUT/DELETE /api/me/saved-queries`;
 - `GET/POST/PUT/DELETE /api/me/collections`, `POST/DELETE /api/me/collections/{id}/items`;
