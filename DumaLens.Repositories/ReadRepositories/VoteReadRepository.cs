@@ -154,7 +154,8 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
                               TopCode = grouped.Key!,
                               Count = grouped.Select(x => x.Id).Distinct().Count(),
                           })
-            .OrderBy(x => x.TopCode)
+            .OrderByDescending(x => x.Count)
+            .ThenBy(x => x.TopCode)
             .ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
@@ -168,7 +169,7 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
             .Select(row => new VoteBranchSummaryDbModel
             {
                 TopCode = row.TopCode,
-                Title = titles.TryGetValue(row.TopCode + ".000.000", out var title) ? title : string.Empty,
+                Title = titles.TryGetValue(row.TopCode + ".000.000", out var title) ? title : $"Раздел {row.TopCode} (вне справочника)",
                 Count = row.Count,
             })
             .ToList();

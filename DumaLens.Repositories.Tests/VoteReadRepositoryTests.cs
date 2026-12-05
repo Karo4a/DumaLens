@@ -263,6 +263,7 @@ public class VoteReadRepositoryTests : DumaLensContextInMemory
         // Assert
         result.TotalCount.Should().Be(4);
         result.BranchSummary.Should().HaveCount(2);
+        result.BranchSummary.Should().BeInDescendingOrder(x => x.Count, "сводка читается как рейтинг разделов");
         var civil = result.BranchSummary.Single(x => x.TopCode == "030");
         civil.Count.Should().Be(3, "два уровня одной отрасли не удваивают голосование");
         civil.Title.Should().Be("Гражданское право");
