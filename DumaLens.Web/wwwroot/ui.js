@@ -1,0 +1,59 @@
+// Вспомогательные функции интерфейса (тема — в theme.js)
+window.dlScrollIntoView = function (id) {
+    const element = document.getElementById(id);
+    if (element) {
+        element.scrollIntoView({ block: 'nearest' });
+    }
+};
+
+// Позиция прокрутки: возвращается к тому же месту после перерисовки выдачи
+window.dlGetScrollY = function () {
+    return window.scrollY;
+};
+
+window.dlSetScrollY = function (value) {
+    window.scrollTo(0, value);
+};
+
+// Прокрутка к началу списка результатов (пагинация)
+window.dlScrollToAnchor = function (id) {
+    const element = document.getElementById(id);
+    if (element) {
+        element.scrollIntoView({ block: 'start' });
+    }
+};
+
+// Замер блока перед свёртыванием: попал ли блок выше вьюпорта
+window.dlBlockBottom = function (id) {
+    const element = document.getElementById(id);
+    return element ? element.getBoundingClientRect().bottom : 0;
+};
+
+window.dlBlockHeight = function (id) {
+    const element = document.getElementById(id);
+    return element ? element.offsetHeight : 0;
+};
+
+// Компенсация прыжка после свёртывания: контент выше стал ниже, прокручиваем на дельту
+window.dlCollapseDelta = function (id, heightBefore, scrollBefore) {
+    const element = document.getElementById(id);
+    if (!element) {
+        return;
+    }
+    const delta = heightBefore - element.offsetHeight;
+    if (delta <= 0) {
+        return;
+    }
+    // Целевая позиция, а не приращение: браузер мог сам скомпенсировать (scroll anchoring)
+    const target = Math.max(0, scrollBefore - delta);
+    if (Math.abs(window.scrollY - target) > 2) {
+        window.scrollTo(0, target);
+    }
+};
+
+// Выделение текста в поле при открытии списка: первый ввод заменяет подпись, а не дописывает её
+window.dlSelectText = function (element) {
+    if (element && typeof element.select === 'function') {
+        element.select();
+    }
+};

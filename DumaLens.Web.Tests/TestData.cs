@@ -87,8 +87,9 @@ internal static class TestData
         {
             LegalBranches = new List<ClassifierSectionApiModel>
             {
-                new() { Code = "030.000.000", Title = "Гражданское право" },
-                new() { Code = "090.000.000", Title = "Хозяйственная деятельность" },
+                new() { Code = "030.000.000", Title = "Гражданское право", Level = 1 },
+                new() { Code = "030.030.000", Title = "Юридические лица", Level = 2, ParentCode = "030.000.000" },
+                new() { Code = "090.000.000", Title = "Хозяйственная деятельность", Level = 1 },
             },
             ThematicBlocks = new List<ThematicBlockApiModel>
             {

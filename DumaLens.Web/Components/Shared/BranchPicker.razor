@@ -1,0 +1,47 @@
+<div class="branch-picker">
+    <div class="bp-field">
+        <input class="ctl bp-input" @ref="inputRef" value="@text" placeholder="Любая"
+               role="combobox" aria-expanded="@(open ? "true" : "false")" aria-controls="@ListId"
+               aria-autocomplete="list" aria-activedescendant="@ActiveId" aria-label="@Label"
+               @onfocus="OpenAsync" @onclick="OpenAsync" @oninput="OnInput" @onkeydown="OnKeyDown" />
+        @if (!string.IsNullOrEmpty(Value))
+        {
+            <button type="button" class="bp-clear" title="Сбросить отрасль" aria-label="Сбросить отрасль"
+                    @onmousedown:preventDefault @onclick="ClearAsync">×</button>
+        }
+    </div>
+    @if (open)
+    {
+        <div class="bp-backdrop" @onmousedown="CloseAsync"></div>
+        <div class="bp-panel" id="@ListId" role="listbox" aria-label="@Label" @onmousedown="OnPanelMouseDown" @onmousedown:preventDefault>
+            @if (visible.Count == 0)
+            {
+                <div class="bp-empty">Ничего не найдено</div>
+            }
+            else
+            {
+                @foreach (var group in visible)
+                {
+                    var isCollapsed = collapsed.Contains(group.Title);
+                    <button type="button" class="bp-group" aria-expanded="@(isCollapsed ? "false" : "true")"
+                            @onclick="() => ToggleGroup(group.Title)">
+                        <span class="bp-chevron">@(isCollapsed ? "▸" : "▾")</span>
+                        <span class="bp-group-title">@group.Title</span>
+                    </button>
+                    @foreach (var option in group.Items)
+                    {
+                        var index = indexes.TryGetValue(option.Code, out var position) ? position : -1;
+                        <button type="button" class="bp-item @(index == active ? "active" : null)" id="@OptionId(index)"
+                                role="option" aria-selected="@(option.Code == Value ? "true" : "false")"
+                                data-level="@option.Level" title="@option.Code — @option.Title"
+                                @onmousedown:preventDefault @onclick="() => ChooseAsync(option)">
+                            <span class="bp-code">@option.Code</span>
+                            <span class="bp-sep">—</span>
+                            <span class="bp-title">@option.Title</span>
+                        </button>
+                    }
+                }
+            }
+        </div>
+    }
+</div>
