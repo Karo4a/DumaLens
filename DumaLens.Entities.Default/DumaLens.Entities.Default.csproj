@@ -1,5 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\DumaLens.Entities\DumaLens.Entities.csproj" />
+    <ProjectReference Include="..\DumaLens.Entities.ValidationConstants\DumaLens.Entities.ValidationConstants.csproj" />
   </ItemGroup>
 </Project>

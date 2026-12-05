@@ -23,6 +23,59 @@ namespace DumaLens.Context.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("DumaLens.Entities.AuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("AfterJson")
+                        .HasMaxLength(8192)
+                        .HasColumnType("character varying(8192)");
+
+                    b.Property<string>("BeforeJson")
+                        .HasMaxLength(8192)
+                        .HasColumnType("character varying(8192)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "IX_AuditEntry_CreatedAt");
+
+                    b.HasIndex(new[] { "EntityType", "EntityId" }, "IX_AuditEntry_EntityType_EntityId");
+
+                    b.ToTable("AuditEntries", (string)null);
+                });
+
             modelBuilder.Entity("DumaLens.Entities.Bill", b =>
                 {
                     b.Property<Guid>("Id")
@@ -136,6 +189,61 @@ namespace DumaLens.Context.Migrations
                     b.HasKey("BillId");
 
                     b.ToTable("BillOfficialAttributes", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillTag", b =>
+                {
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Confidence")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EvidenceCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Justification")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("MethodVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BillId", "TagId");
+
+                    b.HasIndex(new[] { "TagId", "Status" }, "IX_BillTag_TagId_Status");
+
+                    b.ToTable("BillTags", (string)null);
                 });
 
             modelBuilder.Entity("DumaLens.Entities.BillThematicBlock", b =>
@@ -508,6 +616,66 @@ namespace DumaLens.Context.Migrations
                             Title = "IX созыв",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.DataCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "EntityType", "EntityId" }, "IX_DataCorrection_EntityType_EntityId");
+
+                    b.HasIndex(new[] { "Status" }, "IX_DataCorrection_Status");
+
+                    b.ToTable("DataCorrections", (string)null);
                 });
 
             modelBuilder.Entity("DumaLens.Entities.Deputy", b =>
@@ -1718,6 +1886,1207 @@ namespace DumaLens.Context.Migrations
                     b.ToTable("RefreshTokens", (string)null);
                 });
 
+            modelBuilder.Entity("DumaLens.Entities.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Aspect")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<bool>("IsExperimental")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("MergedIntoTagId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sentiment")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "Aspect" }, "IX_Tag_Aspect");
+
+                    b.HasIndex(new[] { "Slug" }, "IX_Tag_Slug")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.HasIndex(new[] { "Status" }, "IX_Tag_Status");
+
+                    b.ToTable("Tags", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("f0297559-11b8-5e22-bc2f-5c2830e617fc"),
+                            Aspect = "Instrument",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Вводит, меняет или отменяет штрафы и иные денежные взыскания",
+                            IsExperimental = false,
+                            Slug = "fines",
+                            Status = "Active",
+                            Title = "Штрафы",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("da99562a-ca8a-5e1b-8700-2a830622b932"),
+                            Aspect = "Instrument",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Вводит запрет, недопущение или ограничение деятельности",
+                            IsExperimental = false,
+                            Slug = "prohibitions",
+                            Status = "Active",
+                            Title = "Запреты",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("f20f3702-b7b6-515f-b34a-ac399ddfaa29"),
+                            Aspect = "Instrument",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Вводит или меняет лицензии, разрешения, аккредитацию",
+                            IsExperimental = false,
+                            Slug = "licensing",
+                            Status = "Active",
+                            Title = "Лицензирование",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("85c5d300-80d1-552c-8b90-ec437d80a507"),
+                            Aspect = "Instrument",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Меняет налоги, сборы, взносы",
+                            IsExperimental = false,
+                            Slug = "taxes",
+                            Status = "Active",
+                            Title = "Налоги и сборы",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6c222ac1-0a2e-522d-825e-8c8c6624dee5"),
+                            Aspect = "Instrument",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Вводит льготы, субсидии, компенсации, преференции",
+                            IsExperimental = false,
+                            Slug = "subsidies",
+                            Status = "Active",
+                            Title = "Льготы и субсидии",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ab2be747-1ceb-56a3-a887-1c054404d859"),
+                            Aspect = "Instrument",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Меняет бюджетные расходы, трансферты, финансирование",
+                            IsExperimental = false,
+                            Slug = "budget-spending",
+                            Status = "Active",
+                            Title = "Бюджетные расходы",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6abe6444-43d5-507c-bed7-0421de04e993"),
+                            Aspect = "Subject",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Оборот, реклама, потребление алкоголя и табака",
+                            IsExperimental = false,
+                            Slug = "alcohol-tobacco",
+                            Status = "Active",
+                            Title = "Алкоголь и табак",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("37e3d03d-b0e4-5e03-8f99-2aff71f7c41b"),
+                            Aspect = "Subject",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Жилищные отношения, коммунальные услуги, управление домами",
+                            IsExperimental = false,
+                            Slug = "housing",
+                            Status = "Active",
+                            Title = "ЖКХ и жильё",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            Aspect = "Subject",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Охрана окружающей среды, природные ресурсы, лес, вода",
+                            IsExperimental = false,
+                            Slug = "ecology",
+                            Status = "Active",
+                            Title = "Экология",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("d4769803-b17f-5b66-9056-9ca7c61387c5"),
+                            Aspect = "Subject",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Персональные данные, информационные системы, ИИ, идентификация",
+                            IsExperimental = false,
+                            Slug = "digital-data",
+                            Status = "Active",
+                            Title = "Цифровые данные",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            Aspect = "Subject",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Миграционный учёт, иностранные граждане, разрешения на пребывание",
+                            IsExperimental = true,
+                            Slug = "migration",
+                            Status = "Active",
+                            Title = "Миграция",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7e7a4719-e169-5889-ab39-bc263dc13e3f"),
+                            Aspect = "Subject",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Законопроекты, прямо упоминающие СВО, ДНР/ЛНР, Запорожскую и Херсонскую области, прифронтовые территории",
+                            IsExperimental = true,
+                            Slug = "frontline-regions",
+                            Status = "Active",
+                            Title = "СВО и прифронтовые регионы",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("c3c5b221-6654-5b9c-bcda-2f9ea4e88dcd"),
+                            Aspect = "Direction",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Повышает наказание, расширяет состав правонарушения, усиливает контроль",
+                            IsExperimental = false,
+                            Slug = "liability-tightening",
+                            Status = "Active",
+                            Title = "Ужесточение ответственности",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6ae195db-747b-58ab-8d6f-a0ceb8973820"),
+                            Aspect = "Direction",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Снижает наказание, декриминализует, отменяет ограничение",
+                            IsExperimental = false,
+                            Slug = "liability-relaxation",
+                            Status = "Active",
+                            Title = "Смягчение ответственности",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("dffc97e5-e351-53d0-85f5-7acd9a8ae383"),
+                            Aspect = "Direction",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Меняет компетенцию федерального центра, регионов или местного самоуправления",
+                            IsExperimental = true,
+                            Slug = "power-redistribution",
+                            Status = "Active",
+                            Title = "Перераспределение полномочий",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.TagRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string[]>("ContextStems")
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("ContextWindow")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ExcludePattern")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MethodVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Pattern")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Weight")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)")
+                        .HasDefaultValue(1.0m);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "Enabled" }, "IX_TagRule_Enabled");
+
+                    b.HasIndex(new[] { "TagId" }, "IX_TagRule_TagId");
+
+                    b.ToTable("TagRules", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5ac8e4d4-1928-5a9b-8ca8-15db25ef5d29"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "зачислени[а-яё]*[^.]{0,40}(?:штраф|взыскан)|(?:штраф|взыскан)[а-яё]*[^.]{0,40}зачислени",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])штраф",
+                            TagId = new Guid("f0297559-11b8-5e22-bc2f-5c2830e617fc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("44291c29-99fb-5e62-a96b-09f7f2414e26"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "(?:исключени|отмен|сняти)[а-яё]*\\s+(?:из\\s+)?запрет",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])запрет",
+                            TagId = new Guid("da99562a-ca8a-5e1b-8700-2a830622b932"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("39844144-cbcf-5d9c-8903-de48e895ae75"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "без\\s+лицензи|лицензионн[а-яё]*\\s+требовани|ответственност|правонарушени|пошлин",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])лиценз",
+                            TagId = new Guid("f20f3702-b7b6-515f-b34a-ac399ddfaa29"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("2057911f-fecd-5b9a-80c3-0478e34060d0"),
+                            ContextStems = new[] { "деятельност", "орган", "систем", "оператор", "эксперт", "организац", "национальн", "техосмотр", "вещани", "научн" },
+                            ContextWindow = 3,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "журналист|без\\s+аккредитаци|образовательн[а-яё]*\\s+программ|ответственност",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])аккредитаци",
+                            TagId = new Guid("f20f3702-b7b6-515f-b34a-ac399ddfaa29"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("ca586af4-5094-56d1-9571-d71b4fee58aa"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "разрешени[а-яё]*\\s+на\\s+(?:строительств|ввод\\s+объект)",
+                            TagId = new Guid("f20f3702-b7b6-515f-b34a-ac399ddfaa29"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("f42eb083-5960-59be-b60e-0135fdffdbc4"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])налог",
+                            TagId = new Guid("85c5d300-80d1-552c-8b90-ec437d80a507"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("15e8f9a9-8435-51a9-8e80-21da71968107"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "военн[а-яё]*\\s+сбор|заготовк|сбор[а-яё]*\\s+(?:информаци|документ|подписей|данных|недревесн|пищевых|лесных)|розыск",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])сбор[ыау]?(?![а-яё])",
+                            TagId = new Guid("85c5d300-80d1-552c-8b90-ec437d80a507"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("b07bd1a3-ab42-58e5-8fba-4d557f066af2"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "военн[а-яё]*\\s+сбор|заготовк|сбор[а-яё]*\\s+(?:информаци|документ|подписей|данных|недревесн|пищевых|лесных)|розыск",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])сборов",
+                            TagId = new Guid("85c5d300-80d1-552c-8b90-ec437d80a507"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("031ea446-956a-56d7-b721-1f1446183bf6"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])пошлин",
+                            TagId = new Guid("85c5d300-80d1-552c-8b90-ec437d80a507"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("89a6aad0-4421-57ce-97f3-254b4bb57b52"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])субсиди(?:й|я|ю|и|ей|ям|ями|ях)(?![а-яё])",
+                            TagId = new Guid("6c222ac1-0a2e-522d-825e-8c8c6624dee5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("33249677-c996-5ad5-8d44-f84c05a9141d"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "льготн[а-яё]*\\s+порядок",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])льгот",
+                            TagId = new Guid("6c222ac1-0a2e-522d-825e-8c8c6624dee5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("815952ce-de2a-50e7-ae4a-fdfa2d42ddd3"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "компенсац[а-яё]*\\s+морального\\s+вреда|(?<![а-яё])вознаграждени",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])компенсац",
+                            TagId = new Guid("6c222ac1-0a2e-522d-825e-8c8c6624dee5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 0.9m
+                        },
+                        new
+                        {
+                            Id = new Guid("6bbced8f-e243-5c0d-9ed5-80c5a4ca6c9d"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "государственн[а-яё]*\\s+поддержк",
+                            TagId = new Guid("6c222ac1-0a2e-522d-825e-8c8c6624dee5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("24970f1a-f1e5-51c4-b81c-28d44d991471"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])грант",
+                            TagId = new Guid("6c222ac1-0a2e-522d-825e-8c8c6624dee5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("77154775-2f80-59bc-8110-585b98aa38f6"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "^(?!.*Бюджетн[а-яё]*\\s+кодекс)(?=.*налог).*?(?:зачислени|распределени|перераспределени|поступлени|подлежащ|ставк)[а-яё]*[^.]{0,60}(?:налог|сбор)",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])бюджет",
+                            TagId = new Guid("ab2be747-1ceb-56a3-a887-1c054404d859"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("32c62f31-fcff-568a-a52c-9eb04c0f5608"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])трансферт",
+                            TagId = new Guid("ab2be747-1ceb-56a3-a887-1c054404d859"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("21a3b6a5-e0f5-5a42-a177-db1afed62588"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "финансов[а-яё]*\\s+обеспечени",
+                            TagId = new Guid("ab2be747-1ceb-56a3-a887-1c054404d859"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("ca57fdc1-931f-5f96-ae4d-150c7833c471"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])алкогол",
+                            TagId = new Guid("6abe6444-43d5-507c-bed7-0421de04e993"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("f0cc3dd3-08a4-5718-9fa3-65b6076c8f68"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])табак",
+                            TagId = new Guid("6abe6444-43d5-507c-bed7-0421de04e993"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("ca5d3e31-fb2f-542c-9449-b06e002a0cb5"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])никотин",
+                            TagId = new Guid("6abe6444-43d5-507c-bed7-0421de04e993"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("21f530c7-b206-5888-ae6c-af75f0ea93db"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])жилищ",
+                            TagId = new Guid("37e3d03d-b0e4-5e03-8f99-2aff71f7c41b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("9d7e2e84-12d8-5ad6-9953-14664cbf8641"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])ЖКХ",
+                            TagId = new Guid("37e3d03d-b0e4-5e03-8f99-2aff71f7c41b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("32655c61-f65c-50b1-aa10-ecb5dca3759f"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "(?<![а-яё])налог",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])коммунальн",
+                            TagId = new Guid("37e3d03d-b0e4-5e03-8f99-2aff71f7c41b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("d4b14bf8-f496-5cdc-b89b-95154dc32000"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "автомобильн[а-яё]*\\s+дорог|(?<![а-яё])дорог|образовани|размещени[а-яё]*\\s+заказов|приватизаци",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "капитальн[а-яё]*\\s+ремонт",
+                            TagId = new Guid("37e3d03d-b0e4-5e03-8f99-2aff71f7c41b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("4d364a82-91a8-5bab-8f39-cd71e7de8ac2"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "многоквартирн",
+                            TagId = new Guid("37e3d03d-b0e4-5e03-8f99-2aff71f7c41b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("7ed51734-8ede-5f1d-aa62-bf7fe487eaa1"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])эколог",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("008e2760-709e-5843-96e0-2d31cdfd8ef1"),
+                            ContextStems = new[] { "ресурс", "территори", "парк", "комплекс", "богатств", "сред", "охране", "охраны", "надзор", "заповедн" },
+                            ContextWindow = 4,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "природн[а-яё]*\\s+(?:характера|газа|газ)|чрезвычайн|комитет",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])природн",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("65e4097c-0ccf-5dfb-b025-86370c4fdd0e"),
+                            ContextStems = new[] { "объект", "ресурс", "кодекс", "охран", "бассейн", "снабжен", "отведен" },
+                            ContextWindow = 4,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "чрезвычайн|водн[а-яё]*\\s+налог|внутреннего\\s+водного\\s+транспорта",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])водн",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 0.9m
+                        },
+                        new
+                        {
+                            Id = new Guid("be132d8b-75e5-5726-bcc8-8fb82d4c2caa"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "налогоплательщик|упрощенн[а-яё]*\\s+систем",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])лес[ау]?(?![а-яё])",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("c210fac9-6d1b-5906-8549-925171650882"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])лесн",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("3b89daa2-f6c2-5950-a4c0-fd6d50fe00ba"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])лесов",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("690bb95d-656f-58c1-bba2-14f94f9c78de"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])водо[её]м",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("47f9dfa0-da61-5562-b341-9f1c17a91a1a"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])отход[а-яё]*\\s+(?:производства|потребления)|обращени[а-яё]*\\s+с\\s+отходами|(?:размещени|захоронени|утилизаци)[а-яё]*\\s+отходов|загрязнени[а-яё]*[^.]{0,30}отходами",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("c1fbb323-10b3-5ea5-86b5-6ae151191c9a"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])выброс",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("4265b21e-ff1c-566b-a3ac-a8b3beb17b31"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "контрактной\\s+систем|государственн[а-яё]*\\s+закуп",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])недр(?:а|ах|ам|ами|е|у)?(?![а-яё])",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("03772acb-4a66-55ce-b8df-6ebd634059fa"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "животноводств|сельскохозяйственн|продуктов\\s+животноводства",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])животн",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("6abba814-1f1d-5e47-b39c-823efac0ee37"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "оружи|охотничьего\\s+билета|дня\\s+охотника",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])охот",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("80aedb81-adce-5968-a4a6-f555ed53f81d"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "изменени[а-яё]*\\s+климат|климатическ[а-яё]*\\s+(?:проект|политик|нейтральн|цел|регулирован)|парников",
+                            TagId = new Guid("a4ffd605-21b9-5e53-97c8-05c2aa61d521"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("5352582b-a28f-551b-9cfd-cbb83d116c60"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "персональн[а-яё]*\\s+данн",
+                            TagId = new Guid("d4769803-b17f-5b66-9056-9ca7c61387c5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("2d070be8-f47e-5b6d-af7e-d3e2e4ec81d0"),
+                            ContextStems = new[] { "систем", "технолог", "инфраструктур", "безопасн", "ресурс", "сет", "базы", "банк" },
+                            ContextWindow = 3,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "комитет|ИТАР|телеграфн|телеканал|вещани|средств[а-яё]*\\s+массовой|словарн|информационн[а-яё]*\\s+(?:поддержк|обеспечени|сопровождени|открытост)",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])информационн",
+                            TagId = new Guid("d4769803-b17f-5b66-9056-9ca7c61387c5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("530993ad-9ab2-586f-a1de-ee1aa4f77a63"),
+                            ContextStems = new[] { "экономик", "технолог", "платформ", "рынк", "актив", "рубл", "трансформац", "услуг", "прав", "валют", "инновац", "финансов" },
+                            ContextWindow = 3,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "поправк|отклонённ|телеканал|вещани|министром",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])цифров",
+                            TagId = new Guid("d4769803-b17f-5b66-9056-9ca7c61387c5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("40815f63-f84f-5deb-af29-c154b6fade5b"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "искусственн[а-яё]*\\s+интеллект",
+                            TagId = new Guid("d4769803-b17f-5b66-9056-9ca7c61387c5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("709e9fac-5ecc-53bc-bad0-48c733d4148b"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "электронн[а-яё]*\\s+(?:услуг|закупк|торговл|подпис|документ|формат)",
+                            TagId = new Guid("d4769803-b17f-5b66-9056-9ca7c61387c5"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("d03947eb-6176-5ab2-b48e-a3738c885a1b"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "смягч|ослаблени|усилени[а-яё]*\\s+гаранти",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])усилен",
+                            TagId = new Guid("c3c5b221-6654-5b9c-bcda-2f9ea4e88dcd"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("0242862f-0a99-5a49-963b-c2f9b9356636"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])ужесточ",
+                            TagId = new Guid("c3c5b221-6654-5b9c-bcda-2f9ea4e88dcd"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("f6fe9315-0e7e-5c88-9872-550f14db36c8"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "повышен[а-яё]*\\s+ответственност",
+                            TagId = new Guid("c3c5b221-6654-5b9c-bcda-2f9ea4e88dcd"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("691122ba-4e7d-5c84-9ed2-e13417837ed1"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "введени[а-яё]*\\s+(?:уголовн|административн)[а-яё]*\\s+ответственност",
+                            TagId = new Guid("c3c5b221-6654-5b9c-bcda-2f9ea4e88dcd"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("a68622ec-5e04-56a2-981e-59cc6101c3d6"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "смягч[а-яё]*\\s+(?:ограничени|требовани|услови)|исключени[а-яё]*\\s+возможности\\s+смягчени",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])смягч",
+                            TagId = new Guid("6ae195db-747b-58ab-8d6f-a0ceb8973820"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("dfd7e422-8e87-5577-9542-9909afeaa9e1"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])декриминализ",
+                            TagId = new Guid("6ae195db-747b-58ab-8d6f-a0ceb8973820"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("08faa142-7a4a-582e-9db4-8174833f6d01"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "освобожд[а-яё]*\\s+от\\s+(?:уголовн|административн|дисциплинарн)[а-яё]*\\s+ответственност",
+                            TagId = new Guid("6ae195db-747b-58ab-8d6f-a0ceb8973820"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("a2bb6361-f270-5c33-9f86-4bd910ed4b09"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "правов[а-яё]*\\s+положени[а-яё]*\\s+иностранн",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("068f8b80-9b97-51c6-9a28-f525189784bc"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "выезд[а-яё]*\\s+из\\s+Российской|въезд[а-яё]*\\s+в\\s+Российскую",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("511c8758-8b2c-5959-8bfe-3e6d23566693"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "миграц[а-яё]*\\s+(?:рыб|животн|птиц)|анадромн",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])миграц",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("94909456-c794-534f-9d5d-c1a38926d2af"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "разрешени[а-яё]*\\s+на\\s+(?:временное\\s+)?проживани|вид[а-яё]*\\s+на\\s+жительство",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("0152a1fc-759d-5008-aa3f-a1dde53a1c6a"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])депортац|выдворени|реадмисси",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("0c7dc2be-e7b9-5a14-802a-0c6e9a8f64c0"),
+                            ContextStems = new[] { "иностранн", "трудов" },
+                            ContextWindow = 4,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])патент",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("c907ce68-2e2a-565e-940b-13fdccccc4ea"),
+                            ContextStems = new[] { "въезд", "выезд", "пребыван", "проживан", "труд", "патент", "депорт", "мигрант", "квот" },
+                            ContextWindow = 4,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            ExcludePattern = "дактилоскопическ|персонифицированн|бюджетн[а-яё]*\\s+кодекс",
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "иностранн[а-яё]*\\s+граждан",
+                            TagId = new Guid("7d76a000-5d08-5be9-a925-080e1eb64ad2"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("e9977c8b-df33-5dbe-9485-09668e3e6969"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])СВО(?![а-яё])",
+                            TagId = new Guid("7e7a4719-e169-5889-ab39-bc263dc13e3f"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("4700bb9a-51fc-50db-9bbe-3e81a5d56fd0"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "специальн[а-яё]*\\s+военн[а-яё]*\\s+операци",
+                            TagId = new Guid("7e7a4719-e169-5889-ab39-bc263dc13e3f"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("67e547a7-3069-5da1-81d9-6621a45b5264"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "(?<![а-яё])ДНР|(?<![а-яё])ЛНР",
+                            TagId = new Guid("7e7a4719-e169-5889-ab39-bc263dc13e3f"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("53811c8c-cdac-52bf-af99-0140abc9ba9d"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "Запорожск|Херсонск",
+                            TagId = new Guid("7e7a4719-e169-5889-ab39-bc263dc13e3f"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("50b8a9ba-a91d-5264-87c3-24f2340b992c"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "прифронтов",
+                            TagId = new Guid("7e7a4719-e169-5889-ab39-bc263dc13e3f"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("6e8b4e16-4588-56cd-a95f-c931ce49a33c"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "перераспределени[а-яё]*\\s+полномочи",
+                            TagId = new Guid("dffc97e5-e351-53d0-85f5-7acd9a8ae383"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("857c01f3-e4d9-5f1e-9e84-2947d342dc0e"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "разграничени[а-яё]*\\s+полномочи",
+                            TagId = new Guid("dffc97e5-e351-53d0-85f5-7acd9a8ae383"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("f8c3c6bc-456e-5d94-8953-782a1cbeb1b0"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "передач[а-яё]*\\s+(?:отдельных\\s+|части\\s+)?полномочи",
+                            TagId = new Guid("dffc97e5-e351-53d0-85f5-7acd9a8ae383"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        },
+                        new
+                        {
+                            Id = new Guid("1d2cd0b1-3b54-537a-b300-2c293db2de0d"),
+                            ContextWindow = 0,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Enabled = true,
+                            Field = "Title",
+                            MethodVersion = "v1.2",
+                            Pattern = "полномочи[а-яё]*\\s+между\\s+(?:органами|федеральными|региональными)",
+                            TagId = new Guid("dffc97e5-e351-53d0-85f5-7acd9a8ae383"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Weight = 1.0m
+                        });
+                });
+
             modelBuilder.Entity("DumaLens.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2046,6 +3415,54 @@ namespace DumaLens.Context.Migrations
                     b.ToTable("VoteFactionStats", (string)null);
                 });
 
+            modelBuilder.Entity("DumaLens.Entities.VoteTag", b =>
+                {
+                    b.Property<Guid>("VoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Justification")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("MethodVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("VoteId", "TagId");
+
+                    b.HasIndex(new[] { "TagId", "Status" }, "IX_VoteTag_TagId_Status");
+
+                    b.ToTable("VoteTags", (string)null);
+                });
+
             modelBuilder.Entity("DumaLens.Entities.BillLegalBranch", b =>
                 {
                     b.HasOne("DumaLens.Entities.Bill", "Bill")
@@ -2066,6 +3483,25 @@ namespace DumaLens.Context.Migrations
                         .IsRequired();
 
                     b.Navigation("Bill");
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.BillTag", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Bill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DumaLens.Entities.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bill");
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("DumaLens.Entities.BillThematicBlock", b =>
@@ -2155,6 +3591,17 @@ namespace DumaLens.Context.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DumaLens.Entities.TagRule", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("DumaLens.Entities.User", b =>
                 {
                     b.HasOne("DumaLens.Entities.UserRole", "Role")
@@ -2207,6 +3654,25 @@ namespace DumaLens.Context.Migrations
                     b.Navigation("Faction");
 
                     b.Navigation("FactionPeriod");
+
+                    b.Navigation("Vote");
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.VoteTag", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DumaLens.Entities.Vote", "Vote")
+                        .WithMany()
+                        .HasForeignKey("VoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tag");
 
                     b.Navigation("Vote");
                 });
