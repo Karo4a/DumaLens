@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using DumaLens.Context.Tests;
+using DumaLens.Entities;
 using DumaLens.Entities.Contracts.Enums;
 using DumaLens.Repositories.ReadRepositories;
 using DumaLens.Services.Contracts;
@@ -35,6 +36,7 @@ public sealed class VoteSearchServiceTests : DumaLensContextInMemory
             new ConvocationReadRepository(Context),
             new BillReadRepository(Context),
             new FactionReadRepository(Context),
+            new TagReadRepository(Context),
             configuration.CreateMapper());
         seed = new VoteSearchSeed(Context);
     }
@@ -749,4 +751,61 @@ public sealed class VoteSearchServiceTests : DumaLensContextInMemory
     /// </summary>
     private static DateTimeOffset MoscowTime(int year, int month, int day, int hour, int minute, int offsetHours)
         => new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.FromHours(offsetHours)).ToUniversalTime();
+    /// <summary>
+    /// Теги в строке выдачи: только approved-привязки действующих тегов (архивные не видны)
+    /// </summary>
+    [Fact]
+    public async Task SearchResultTagsShouldContainOnlyApprovedActiveTags()
+    {
+        var convocation = await seed.GetOrAddConvocation(8);
+        var bill = await seed.GetOrAddBill("500091-8");
+        var vote = await seed.AddVote(convocation, "О штрафах", MoscowTime(2024, 5, 10, 12, 0, 3), bill: bill);
+        var stamp = MoscowTime(2024, 1, 1, 0, 0, 0);
+        var active = new Tag
+        {
+            Id = Guid.NewGuid(),
+            Slug = "fines",
+            Title = "Штрафы",
+            Aspect = TagAspect.Instrument,
+            Status = TagStatus.Active,
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        };
+        var archived = new Tag
+        {
+            Id = Guid.NewGuid(),
+            Slug = "old",
+            Title = "Старое",
+            Aspect = TagAspect.Subject,
+            Status = TagStatus.Archived,
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        };
+        Context.AddRange(active, archived);
+        Context.Add(new BillTag
+        {
+            BillId = bill.Id,
+            TagId = active.Id,
+            Status = TagBindingStatus.Approved,
+            Source = TagBindingSource.Manual,
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        });
+        Context.Add(new BillTag
+        {
+            BillId = bill.Id,
+            TagId = archived.Id,
+            Status = TagBindingStatus.Approved,
+            Source = TagBindingSource.Manual,
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        });
+        await Context.SaveChangesAsync();
+
+        var result = await service.Search(new VoteSearchQueryModel(), CancellationToken.None);
+
+        var item = result.Items.Single(x => x.Id == vote.Id);
+        item.Tags.Should().ContainSingle().Which.Slug.Should().Be("fines");
+    }
+
 }

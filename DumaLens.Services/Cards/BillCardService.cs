@@ -14,15 +14,21 @@ public class BillCardService : IBillCardService, IServiceAnchor
 {
     private readonly IValidateService validateService;
     private readonly IBillReadRepository billReadRepository;
+    private readonly ITagReadRepository tagReadRepository;
     private readonly IMapper mapper;
 
     /// <summary>
     /// Конструктор
     /// </summary>
-    public BillCardService(IValidateService validateService, IBillReadRepository billReadRepository, IMapper mapper)
+    public BillCardService(
+        IValidateService validateService,
+        IBillReadRepository billReadRepository,
+        ITagReadRepository tagReadRepository,
+        IMapper mapper)
     {
         this.validateService = validateService;
         this.billReadRepository = billReadRepository;
+        this.tagReadRepository = tagReadRepository;
         this.mapper = mapper;
     }
 
@@ -34,6 +40,8 @@ public class BillCardService : IBillCardService, IServiceAnchor
             throw new DumaLensNotFoundException($"Законопроект «{number}» не найден");
         }
         var card = mapper.Map<BillCardModel>(bill);
+        var tags = await tagReadRepository.GetApprovedTagsForBill(bill.Id, cancellationToken);
+        card.Tags = mapper.Map<IReadOnlyCollection<TagModel>>(tags);
         return card;
     }
 

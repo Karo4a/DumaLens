@@ -2,6 +2,7 @@
 using DumaLens.Entities;
 using DumaLens.Repositories.Contracts.Models;
 using DumaLens.Services.Contracts.Models;
+using DumaLens.Services.Tags;
 
 namespace DumaLens.Services.Infrastructure;
 
@@ -23,7 +24,8 @@ public class ServiceProfile : Profile
         CreateMap<VoteFactionStatsDbModel, VoteFactionStatsItemModel>();
         CreateMap<VoteDetailsDbModel, VoteDetailsModel>()
             .IncludeBase<VoteSearchDbModel, VoteSearchItemModel>()
-            .ForMember(destination => destination.DeputyVoteGroups, option => option.Ignore());
+            .ForMember(destination => destination.DeputyVoteGroups, option => option.Ignore())
+            .ForMember(destination => destination.Tags, option => option.Ignore());
         CreateMap<DeputyVoteDbModel, DeputyVoteItemModel>();
         CreateMap<BillLegalBranchDbModel, BillLegalBranchModel>();
         CreateMap<BillThematicBlockDbModel, BillThematicBlockModel>();
@@ -36,7 +38,8 @@ public class ServiceProfile : Profile
             .ForMember(destination => destination.ImportedAt, option => option.MapFrom(source => source.OfficialAttributes == null ? (DateTimeOffset?)null : source.OfficialAttributes.ImportedAt));
         CreateMap<BillDetailsDbModel, BillCardModel>()
             .ForMember(destination => destination.SozdUrl, option => option.MapFrom(source => Bill.SozdUrlPrefix + source.Number))
-            .ForMember(destination => destination.Classification, option => option.MapFrom(source => source));
+            .ForMember(destination => destination.Classification, option => option.MapFrom(source => source))
+            .ForMember(destination => destination.Tags, option => option.Ignore());
         CreateMap<BillVoteDbModel, BillVoteModel>()
             .ForMember(destination => destination.VotedAt, option => option.MapFrom(source => source.VotedAt.ToOffset(TimeSpan.FromMinutes(source.UtcOffsetMinutes))));
         CreateMap<BillFactionPositionDbModel, BillFactionPositionModel>();
@@ -78,5 +81,34 @@ public class ServiceProfile : Profile
             .ForMember(destination => destination.Role, option => option.MapFrom(source => source.Role.ToString()));
         CreateMap<UserPageDbModel, UserPageModel>();
         CreateMap<RefreshTokenDbModel, RefreshToken>();
+        // Редакционные теги (Э11.1): строковые токены контракта — строчные, не имена enum
+        CreateMap<TagDbModel, TagModel>()
+            .ForMember(destination => destination.Aspect, option => option.MapFrom(source => TagTokens.Aspect(source.Aspect)))
+            .ForMember(destination => destination.Status, option => option.MapFrom(source => TagTokens.Status(source.Status)))
+            .ForMember(destination => destination.BillCount, option => option.Ignore())
+            .ForMember(destination => destination.VoteCount, option => option.Ignore())
+            .ForMember(destination => destination.PendingCount, option => option.Ignore());
+        CreateMap<TagPublicDbModel, TagModel>()
+            .ForMember(destination => destination.Aspect, option => option.MapFrom(source => TagTokens.Aspect(source.Aspect)))
+            .ForMember(destination => destination.Status, option => option.MapFrom(_ => "active"))
+            .ForMember(destination => destination.Sentiment, option => option.Ignore())
+            .ForMember(destination => destination.MergedIntoTagId, option => option.Ignore())
+            .ForMember(destination => destination.PendingCount, option => option.Ignore());
+        CreateMap<TagCatalogDbModel, TagModel>()
+            .ForMember(destination => destination.Aspect, option => option.MapFrom(source => TagTokens.Aspect(source.Aspect)))
+            .ForMember(destination => destination.Status, option => option.MapFrom(source => TagTokens.Status(source.Status)))
+            .ForMember(destination => destination.Sentiment, option => option.Ignore());
+        CreateMap<TagQueueItemDbModel, TagQueueItemModel>()
+            .ForMember(destination => destination.Source, option => option.MapFrom(source => TagTokens.BindingSource(source.Source)));
+        CreateMap<TagRuleDbModel, TagRuleModel>()
+            .ForMember(destination => destination.IsExperimental, option => option.MapFrom(source => source.TagIsExperimental));
+        CreateMap<TagAuditDbModel, AuditItemModel>()
+            .ForMember(destination => destination.EntityLabel, option => option.Ignore())
+            .ForMember(destination => destination.EntityHref, option => option.Ignore());
+        CreateMap<TagCorrectionDbModel, CorrectionModel>()
+            .ForMember(destination => destination.Status, option => option.MapFrom(source => TagTokens.CorrectionStatusToken(source.Status)));
+        CreateMap<TagQualityVoteDbModel, QualityVoteModel>()
+            .ForMember(destination => destination.Stage, option => option.MapFrom(source => source.Stage.ToString()));
+        CreateMap<TagQuarantineDbModel, QuarantineItemModel>();
     }
 }

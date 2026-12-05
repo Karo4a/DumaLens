@@ -49,6 +49,17 @@ internal static class SearchTokenParser
         => ParseEnum<VoteSearchSort>(token);
 
     /// <summary>
+    /// Разбирает аспект редакционного тега (instrument/subject/direction/assessment)
+    /// </summary>
+    internal static TagAspect? ParseTagAspect(string? token)
+        => ParseEnum<TagAspect>(token);
+
+    /// <summary>
+    /// Токен режима «все теги» (tagsMode)
+    /// </summary>
+    internal const string TagsModeAll = "all";
+
+    /// <summary>
     /// Ищет имя перечисления без учёта регистра; числовые строки отвергаются
     /// </summary>
     private static TEnum? ParseEnum<TEnum>(string? token)

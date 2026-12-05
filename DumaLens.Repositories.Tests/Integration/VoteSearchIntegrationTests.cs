@@ -44,6 +44,7 @@ public sealed class VoteSearchIntegrationTests : IAsyncLifetime
             new ConvocationReadRepository(context),
             new BillReadRepository(context),
             new FactionReadRepository(context),
+            new TagReadRepository(context),
             configuration.CreateMapper());
         seed = new VoteSearchSeed(context);
     }

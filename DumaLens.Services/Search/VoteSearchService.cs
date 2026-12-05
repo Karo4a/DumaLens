@@ -21,6 +21,7 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
     private readonly IConvocationReadRepository convocationReadRepository;
     private readonly IBillReadRepository billReadRepository;
     private readonly IFactionReadRepository factionReadRepository;
+    private readonly ITagReadRepository tagReadRepository;
     private readonly IMapper mapper;
 
     /// <summary>
@@ -32,6 +33,7 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
         IConvocationReadRepository convocationReadRepository,
         IBillReadRepository billReadRepository,
         IFactionReadRepository factionReadRepository,
+        ITagReadRepository tagReadRepository,
         IMapper mapper)
     {
         this.validateService = validateService;
@@ -39,6 +41,7 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
         this.convocationReadRepository = convocationReadRepository;
         this.billReadRepository = billReadRepository;
         this.factionReadRepository = factionReadRepository;
+        this.tagReadRepository = tagReadRepository;
         this.mapper = mapper;
     }
 
@@ -78,6 +81,13 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
             HasResults = query.HasResults ?? (conditions.Count > 0 ? true : null),
             LegalBranch = string.IsNullOrWhiteSpace(query.LegalBranch) ? null : query.LegalBranch.Trim(),
             ThematicBlockId = query.ThematicBlock,
+            TagSlugs = query.Tags
+                .Where(slug => !string.IsNullOrWhiteSpace(slug))
+                .Select(slug => slug.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList(),
+            TagsModeAll = string.Equals(query.TagsMode, SearchTokenParser.TagsModeAll, StringComparison.OrdinalIgnoreCase),
+            TagAspect = SearchTokenParser.ParseTagAspect(query.TagAspect),
             SummaryTopLevelBranch = string.Equals(query.Summary, LegalBranchSummaryToken, StringComparison.OrdinalIgnoreCase),
             FactionConditions = conditions,
             Sort = SearchTokenParser.ParseSort(query.Sort) ?? VoteSearchSort.DateDesc,
@@ -85,6 +95,14 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
             PageSize = query.PageSize,
         };
         var page = await voteReadRepository.Search(spec, cancellationToken);
+        if (page.Items.Count > 0)
+        {
+            var tagsByVote = await tagReadRepository.GetApprovedTagsForVotes(page.Items.Select(x => x.Id).ToList(), cancellationToken);
+            foreach (var item in page.Items)
+            {
+                item.Tags = tagsByVote.TryGetValue(item.Id, out var tags) ? tags : [];
+            }
+        }
         return mapper.Map<VoteSearchResultModel>(page);
     }
 

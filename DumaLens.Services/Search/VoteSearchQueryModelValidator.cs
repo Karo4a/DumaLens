@@ -42,6 +42,35 @@ public partial class VoteSearchQueryModelValidator : AbstractValidator<VoteSearc
             .When(x => x.ThematicBlock.HasValue)
             .WithMessage($"Идентификатор тематического блока должен быть в диапазоне от {BillOfficialValidationConstants.TopicIdMin} до {BillOfficialValidationConstants.TopicIdMax}");
 
+        RuleFor(x => x.Tags)
+            .NotNull()
+            .WithMessage("Список тегов не может быть null");
+
+        RuleFor(x => x.Tags)
+            .Must(tags => tags.Count <= TagValidationConstants.TagsFilterMax)
+            .When(x => x.Tags != null)
+            .WithMessage($"Число тегов в фильтре не должно превышать {TagValidationConstants.TagsFilterMax}");
+
+        RuleForEach(x => x.Tags)
+            .Must(slug => !string.IsNullOrWhiteSpace(slug) && TagSlugRegex().IsMatch(slug.Trim()))
+            .WithMessage("Машинное имя тега должно состоять из строчной латиницы, цифр и дефисов");
+
+        RuleFor(x => x.TagsMode)
+            .Must(mode => string.Equals(mode, SearchTokenParser.TagsModeAll, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mode, "any", StringComparison.OrdinalIgnoreCase))
+            .When(x => x.TagsMode != null)
+            .WithMessage("Неизвестный режим тегов. Допустимо: all, any");
+
+        RuleFor(x => x.TagAspect)
+            .Must(aspect => SearchTokenParser.ParseTagAspect(aspect) is { } parsed && parsed != TagAspect.Assessment)
+            .When(x => x.TagAspect != null)
+            .WithMessage("Неизвестный аспект тега. Допустимы: instrument, subject, direction (assessment зарезервирован)");
+
+        RuleFor(x => x.TagAspect)
+            .Must((query, _) => query.Tags.Count > 0)
+            .When(x => x.TagAspect != null)
+            .WithMessage("Аспект тегов применяется только вместе с фильтром по тегам");
+
         RuleFor(x => x.Summary)
             .Must(summary => string.Equals(summary, VoteSearchService.LegalBranchSummaryToken, StringComparison.OrdinalIgnoreCase))
             .When(x => x.Summary != null)
@@ -97,6 +126,12 @@ public partial class VoteSearchQueryModelValidator : AbstractValidator<VoteSearc
     /// </summary>
     [GeneratedRegex(@"^\d{3}\.\d{3}\.\d{3}$")]
     private static partial Regex LegalBranchCodeRegex();
+
+    /// <summary>
+    /// Формат машинного имени тега: строчная латиница, цифры и дефисы
+    /// </summary>
+    [GeneratedRegex(@"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+    private static partial Regex TagSlugRegex();
 }
 
 /// <summary>

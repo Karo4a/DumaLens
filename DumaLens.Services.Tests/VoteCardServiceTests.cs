@@ -33,7 +33,7 @@ public sealed class VoteCardServiceTests : DumaLensContextInMemory
     public VoteCardServiceTests()
     {
         var configuration = new MapperConfiguration(profile => profile.AddProfile<ServiceProfile>());
-        service = new VoteCardService(new VoteReadRepository(Context), configuration.CreateMapper());
+        service = new VoteCardService(new VoteReadRepository(Context), new TagReadRepository(Context), configuration.CreateMapper());
         seed = new VoteSearchSeed(Context);
     }
 

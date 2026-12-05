@@ -69,6 +69,25 @@ public class VoteSearchSpec
     public bool SummaryTopLevelBranch { get; set; }
 
     /// <summary>
+    /// Машинные имена тегов фильтра (не более 10); пусто — без фильтра
+    /// </summary>
+    /// <remarks>
+    /// В выдаче участвуют только привязки approved у тегов active. Несколько тегов объединяются
+    /// по ИЛИ, при <see cref="TagsModeAll"/> — по И.
+    /// </remarks>
+    public IReadOnlyCollection<string> TagSlugs { get; set; } = [];
+
+    /// <summary>
+    /// Все перечисленные теги должны присутствовать (tagsMode=all); иначе — хотя бы один
+    /// </summary>
+    public bool TagsModeAll { get; set; }
+
+    /// <summary>
+    /// Аспект тегов фильтра (дополнительное И); null — без ограничения аспекта
+    /// </summary>
+    public TagAspect? TagAspect { get; set; }
+
+    /// <summary>
     /// Фракционные условия, объединяемые по И
     /// </summary>
     public IReadOnlyCollection<VoteFactionConditionSpec> FactionConditions { get; set; } = [];

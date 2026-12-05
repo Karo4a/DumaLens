@@ -76,4 +76,9 @@ public class VoteSearchItemModel
     /// Фракционные строки голосования (по коду фракции)
     /// </summary>
     public IReadOnlyCollection<VoteFactionStatsItemModel> FactionStats { get; set; } = [];
+
+    /// <summary>
+    /// Редакционные теги: собственные и унаследованные от законопроекта
+    /// </summary>
+    public IReadOnlyCollection<TagModel> Tags { get; set; } = [];
 }

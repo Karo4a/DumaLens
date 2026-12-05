@@ -63,6 +63,22 @@ public class VoteSearchQueryModel
     public int? ThematicBlock { get; set; }
 
     /// <summary>
+    /// Машинные имена редакционных тегов (не более 10); пусто — без фильтра
+    /// </summary>
+    /// <remarks>Несколько тегов объединяются по ИЛИ, TagsMode=all — по И</remarks>
+    public IReadOnlyCollection<string> Tags { get; set; } = [];
+
+    /// <summary>
+    /// Режим объединения тегов: all — все перечисленные, любой другой/null — хотя бы один
+    /// </summary>
+    public string? TagsMode { get; set; }
+
+    /// <summary>
+    /// Аспект тегов фильтра (instrument/subject/direction); null — без ограничения аспекта
+    /// </summary>
+    public string? TagAspect { get; set; }
+
+    /// <summary>
     /// Сводка по разделам отрасли (единственный поддерживаемый токен — legalBranch); null — без сводки
     /// </summary>
     public string? Summary { get; set; }

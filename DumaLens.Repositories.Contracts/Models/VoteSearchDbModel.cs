@@ -81,4 +81,8 @@ public class VoteSearchDbModel
     /// Фракционные строки голосования (по коду фракции)
     /// </summary>
     public IReadOnlyCollection<VoteFactionStatsDbModel> FactionStats { get; set; } = [];
+    /// <summary>
+    /// Редакционные теги: собственные и унаследованные от законопроекта
+    /// </summary>
+    public IReadOnlyCollection<TagDbModel> Tags { get; set; } = [];
 }

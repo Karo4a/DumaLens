@@ -21,6 +21,11 @@ public class BillCardModel
     public BillClassificationModel Classification { get; set; } = new();
 
     /// <summary>
+    /// Редакционные теги с approved-привязкой (отдельно от официальной классификации)
+    /// </summary>
+    public IReadOnlyCollection<TagModel> Tags { get; set; } = [];
+
+    /// <summary>
     /// Голосования по законопроекту в хронологическом порядке
     /// </summary>
     public IReadOnlyCollection<BillVoteModel> Votes { get; set; } = [];

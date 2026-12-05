@@ -13,14 +13,16 @@ namespace DumaLens.Services.Cards;
 public class VoteCardService : IVoteCardService, IServiceAnchor
 {
     private readonly IVoteReadRepository voteReadRepository;
+    private readonly ITagReadRepository tagReadRepository;
     private readonly IMapper mapper;
 
     /// <summary>
     /// Конструктор
     /// </summary>
-    public VoteCardService(IVoteReadRepository voteReadRepository, IMapper mapper)
+    public VoteCardService(IVoteReadRepository voteReadRepository, ITagReadRepository tagReadRepository, IMapper mapper)
     {
         this.voteReadRepository = voteReadRepository;
+        this.tagReadRepository = tagReadRepository;
         this.mapper = mapper;
     }
 
@@ -33,6 +35,8 @@ public class VoteCardService : IVoteCardService, IServiceAnchor
         }
         var model = mapper.Map<VoteDetailsModel>(vote);
         model.DeputyVoteGroups = GroupDeputyVotes(vote.DeputyVotes);
+        var tags = await tagReadRepository.GetApprovedTagsForVote(vote.Id, cancellationToken);
+        model.Tags = mapper.Map<IReadOnlyCollection<TagModel>>(tags);
         return model;
     }
 

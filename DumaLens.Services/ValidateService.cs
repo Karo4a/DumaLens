@@ -4,6 +4,7 @@ using DumaLens.Services.Contracts;
 using DumaLens.Services.Contracts.Exceptions;
 using DumaLens.Services.Contracts.Models;
 using DumaLens.Services.Search;
+using DumaLens.Services.Tags;
 using FluentValidation;
 
 namespace DumaLens.Services;
@@ -29,6 +30,18 @@ public class ValidateService : IValidateService, IServiceAnchor
             [typeof(CreateUserModel)] = new CreateUserModelValidator(),
             [typeof(UpdateUserModel)] = new UpdateUserModelValidator(),
             [typeof(UserListQueryModel)] = new UserListQueryModelValidator(),
+            [typeof(CreateTagModel)] = new CreateTagModelValidator(),
+            [typeof(UpdateTagModel)] = new UpdateTagModelValidator(),
+            [typeof(TagMergeModel)] = new TagMergeModelValidator(),
+            [typeof(TagArchiveModel)] = new TagArchiveModelValidator(),
+            [typeof(TagRestoreModel)] = new TagRestoreModelValidator(),
+            [typeof(TagQueueQueryModel)] = new TagQueueQueryModelValidator(),
+            [typeof(TagBindingDecisionModel)] = new TagBindingDecisionModelValidator(),
+            [typeof(ManualTagModel)] = new ManualTagModelValidator(),
+            [typeof(CreateTagRuleModel)] = new CreateTagRuleModelValidator(),
+            [typeof(UpdateTagRuleModel)] = new UpdateTagRuleModelValidator(),
+            [typeof(ApplyTagRulesModel)] = new ApplyTagRulesModelValidator(),
+            [typeof(ApplyCorrectionModel)] = new ApplyCorrectionModelValidator(),
         };
     }
 

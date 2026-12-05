@@ -79,6 +79,38 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
             var blocks = reader.Read<BillThematicBlock>();
             query = query.Where(x => blocks.Any(b => b.BillId == x.BillId && b.TopicId == topicId));
         }
+        // Редакционные теги (v1.1): только привязки approved у тегов active; наследование
+        // от законопроекта (BillTags) и собственные привязки голосования (VoteTags)
+        if (spec.TagSlugs.Count > 0)
+        {
+            var activeTags = reader.Read<Tag>()
+                .NotDeletedAt()
+                .Where(x => x.Status == TagStatus.Active && spec.TagSlugs.Contains(x.Slug));
+            if (spec.TagAspect is { } tagAspect)
+            {
+                activeTags = activeTags.Where(x => x.Aspect == tagAspect);
+            }
+
+            var approvedBillTags = reader.Read<BillTag>().Where(x => x.Status == TagBindingStatus.Approved);
+            var approvedVoteTags = reader.Read<VoteTag>().Where(x => x.Status == TagBindingStatus.Approved);
+            if (spec.TagsModeAll)
+            {
+                // tagsMode=all: каждый перечисленный тег должен иметь approved-привязку
+                foreach (var slug in spec.TagSlugs)
+                {
+                    var slugTagIds = activeTags.Where(x => x.Slug == slug).Select(x => x.Id);
+                    query = query.Where(x => approvedBillTags.Any(b => b.BillId == x.BillId && slugTagIds.Contains(b.TagId))
+                        || approvedVoteTags.Any(v => v.VoteId == x.Id && slugTagIds.Contains(v.TagId)));
+                }
+            }
+            else
+            {
+                // По умолчанию — ИЛИ: достаточно одной approved-привязки к любому из тегов
+                var tagIds = activeTags.Select(x => x.Id);
+                query = query.Where(x => approvedBillTags.Any(b => b.BillId == x.BillId && tagIds.Contains(b.TagId))
+                    || approvedVoteTags.Any(v => v.VoteId == x.Id && tagIds.Contains(v.TagId)));
+            }
+        }
         // Дата голосования — московская: сравниваем мгновенное время, сдвинутое на историческое смещение,
         // с границами суток (точное включение обеих границ независимо от смещения +03:00/+04:00)
         if (spec.DateFrom is { } dateFrom)
