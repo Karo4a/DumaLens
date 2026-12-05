@@ -6,6 +6,7 @@ using DumaLens.Importer.Stats;
 using DumaLens.Importer.Verify;
 using DumaLens.Services.Auth;
 using DumaLens.Services.Contracts;
+using DumaLens.Services.Contracts.Exceptions;
 using DumaLens.Services.Contracts.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -478,6 +479,89 @@ internal class Program
             }
         });
         root.AddCommand(createAdminCommand);
+
+        var dryRunOption = new Option<bool>("--dry-run", "Только показать совпадения правил и замер точности, без создания привязок");
+        var maxBillsOption = new Option<int>("--max-bills", () => 0, "Ограничить число законопроектов (0 — все); для замера точности — 100");
+        var resyncOption = new Option<bool>("--resync", "Снять автоматические привязки, у которых не осталось сработавших правил (pending и approved)");
+        var recomputeOption = new Option<bool>("--recompute", "Пересчитать уверенность и число правил у существующих pending-привязок (статусы не меняются)");
+        var applyTagRulesCommand = new Command("apply-tag-rules", "Применить правила автотегирования к нормализованным заголовкам: pending-привязки (идемпотентно)");
+        applyTagRulesCommand.AddOption(dryRunOption);
+        applyTagRulesCommand.AddOption(maxBillsOption);
+        applyTagRulesCommand.AddOption(resyncOption);
+        applyTagRulesCommand.AddOption(recomputeOption);
+        applyTagRulesCommand.SetHandler(async invocationContext =>
+        {
+            var cancellationToken = invocationContext.GetCancellationToken();
+            var dryRun = invocationContext.ParseResult.GetValueForOption(dryRunOption);
+            var maxBills = invocationContext.ParseResult.GetValueForOption(maxBillsOption);
+            var resync = invocationContext.ParseResult.GetValueForOption(resyncOption);
+            var recompute = invocationContext.ParseResult.GetValueForOption(recomputeOption);
+            var connection = invocationContext.ParseResult.GetValueForOption(connectionOption);
+
+            if (maxBills < 0)
+            {
+                Console.Error.WriteLine("--max-bills должен быть неотрицательным");
+                invocationContext.ExitCode = 1;
+                return;
+            }
+
+            try
+            {
+                var connectionString = ImporterHost.ResolveConnectionString(connection);
+                await using var provider = ImporterHost.BuildServiceProvider(connectionString, logFilePath: null);
+                await using var scope = provider.CreateAsyncScope();
+                var context = scope.ServiceProvider.GetRequiredService<DumaLensContext>();
+                // Правила читают TagRules/Tags: на пустой базе без миграций команда падала 42P01
+                context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+                await context.Database.MigrateAsync(cancellationToken);
+                var ruleService = scope.ServiceProvider.GetRequiredService<ITagRuleService>();
+                var result = await ruleService.Apply(new ApplyTagRulesModel
+                {
+                    DryRun = dryRun,
+                    MaxBills = maxBills,
+                    Resync = resync,
+                    Recompute = recompute,
+                }, null, cancellationToken);
+                Console.WriteLine(dryRun
+                    ? "Режим замера: привязки не создаются"
+                    : "Режим применения: совпадения создают pending-привязки");
+                Console.WriteLine($"Законопроектов: {result.BillsScanned}; создано привязок: {result.CreatedBindings}; уже были: {result.SkippedBindings}; ниже порога: {result.BelowThreshold}; снято при resync: {result.ResyncedBindings}; пересчитано: {result.RecomputedBindings}");
+                foreach (var tag in result.Tags)
+                {
+                    Console.WriteLine($"  итог {tag.TagSlug}{(tag.IsExperimental ? " (эксп.)" : string.Empty)}: {tag.Created}");
+                }
+                foreach (var rule in result.Rules.OrderByDescending(item => item.Matches))
+                {
+                    Console.WriteLine($"  {rule.TagSlug}: совпадений {rule.Matches}, привязок {rule.Created}");
+                    if (rule.Matches == 0)
+                    {
+                        Console.WriteLine("    правило не сработало — проверьте шаблон и регистр");
+                    }
+
+                    foreach (var sample in rule.Samples)
+                    {
+                        Console.WriteLine($"    · {sample}");
+                    }
+                }
+
+                invocationContext.ExitCode = 0;
+            }
+            catch (OperationCanceledException)
+            {
+                invocationContext.ExitCode = 1;
+            }
+            catch (DumaLensValidationException exception)
+            {
+                Console.Error.WriteLine("apply-tag-rules: " + string.Join("; ", exception.Errors.Select(error => error.Message)));
+                invocationContext.ExitCode = 1;
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"apply-tag-rules: {exception}");
+                invocationContext.ExitCode = 1;
+            }
+        });
+        root.AddCommand(applyTagRulesCommand);
 
         return await root.InvokeAsync(args);
     }
