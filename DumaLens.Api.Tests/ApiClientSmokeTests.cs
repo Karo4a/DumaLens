@@ -6,7 +6,7 @@ using Xunit;
 namespace DumaLens.Api.Tests;
 
 /// <summary>
-/// Смоук-тесты NSwag-клиента: сгенерированные клиенты ходят в тестовый хост по HTTP
+/// Дымовые тесты NSwag-клиента: сгенерированные клиенты ходят в тестовый хост по HTTP
 /// </summary>
 [Collection(nameof(DumaLensCollection))]
 public class ApiClientSmokeTests

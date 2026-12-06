@@ -34,7 +34,7 @@ public interface IFactionReadRepository
     Task<FactionPeriodDbModel?> GetPeriodBySiteId(Guid convocationId, long siteId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Возвращает все фракционные периоды (резолвинг исторических названий фракций в поиске)
+    /// Возвращает все фракционные периоды (приведение исторических названий фракций в поиске)
     /// </summary>
     /// <param name="cancellationToken">Токен отмены</param>
     /// <returns>Периоды фракций, упорядоченные по дате начала</returns>

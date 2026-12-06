@@ -166,7 +166,7 @@ public partial class Search : ComponentBase, IDisposable
 
     /// <summary>
     /// Смена URL (пагинация, «Найти», сортировка): повторный поиск и перерисовка.
-    /// OnParametersSetAsync не срабатывает при смене только query-строки, поэтому нужна подписка.
+    /// OnParametersSetAsync не срабатывает при смене только строки запроса, поэтому нужна подписка.
     /// </summary>
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {

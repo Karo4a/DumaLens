@@ -7,7 +7,7 @@ namespace DumaLens.Entities;
 /// </summary>
 /// <remarks>
 /// Личный объект владельца: публичного каталога нет, доступ проверяется по <see cref="OwnerId"/>.
-/// Хранится каноническая строка запроса (query-строка URL /search) — восстановление открывает
+/// Хранится каноническая строка запроса (часть URL /search после «?») — восстановление открывает
 /// тот же поиск без повторного ввода фильтров.
 /// </remarks>
 public class SavedQuery : DbBaseEntity
@@ -23,7 +23,7 @@ public class SavedQuery : DbBaseEntity
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// Каноническая строка запроса (query-строка URL поиска)
+    /// Каноническая строка запроса (часть URL поиска после «?»)
     /// </summary>
     public string QueryString { get; set; } = string.Empty;
 

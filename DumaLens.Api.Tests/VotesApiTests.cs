@@ -180,7 +180,7 @@ public class VotesApiTests
         var root = await client.GetJsonAsync(url);
 
         // Assert
-        root.GetProperty("totalCount").GetInt32().Should().Be(3, "историческое название резолвится в каноническую фракцию во всех созывах: 100, 100 и 71.43 процента");
+        root.GetProperty("totalCount").GetInt32().Should().Be(3, "историческое название приводится к канонической фракции во всех созывах: 100, 100 и 71.43 процента");
         var ids = root.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetInt64()).ToList();
         ids.Should().Contain(fixture.Seed.BudgetVote.SiteId, "голосование седьмого созыва с историческим названием периода тоже найдено");
     }

@@ -70,7 +70,7 @@ public sealed class StatsRecalculator
     public async Task<RecalcSummary> Recalc(CancellationToken cancellationToken)
     {
         var startedAt = dateTimeProvider.UtcNow();
-        // Миграции и пересчёт по десяткам миллионов строк длятся минуты — дефолтные 30 с Npgsql не годятся
+        // Миграции и пересчёт по десяткам миллионов строк длятся минуты — 30 с Npgsql по умолчанию не годятся
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
         await context.Database.MigrateAsync(cancellationToken);
 

@@ -121,7 +121,7 @@ public sealed class VoteCrawlerTests
 
             second.NewVotes.Should().Be(0);
             second.OutcomeBackfilled.Should().Be(0);
-            second.Quarantined.Should().Be(0, "карантин дедуплицируется по SourceUrl");
+            second.Quarantined.Should().Be(0, "карантин очищается от дубликатов по SourceUrl");
             second.CardsSkipped.Should().Be(2, "126282 и 888888 уже в базе");
             second.MissingIds.Should().Be(1);
 

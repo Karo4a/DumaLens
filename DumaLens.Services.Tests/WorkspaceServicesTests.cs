@@ -182,7 +182,7 @@ public sealed class WorkspaceServicesTests : DumaLensContextInMemory
     }
 
     /// <summary>
-    /// Коллекции приватны, элементы двух типов резолвятся в карточки, повторное добавление не создаёт дубль
+    /// Коллекции приватны, элементы двух типов преобразуются в карточки, повторное добавление не создаёт дубль
     /// </summary>
     [Fact]
     public async Task CollectionsShouldBePrivateAndResolveItems()

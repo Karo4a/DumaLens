@@ -11,7 +11,7 @@ using Xunit;
 namespace DumaLens.Importer.Tests.Integration;
 
 /// <summary>
-/// Интеграционный тест обвязки CLI create-admin (Э9): DI импортёра резолвит сервисы auth,
+/// Интеграционный тест обвязки CLI create-admin (Э9): DI импортёра разрешает сервисы auth,
 /// администратор создаётся с временным паролем и входит в систему
 /// </summary>
 public sealed class CreateAdminWiringTests : IAsyncLifetime

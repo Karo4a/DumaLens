@@ -18,7 +18,7 @@ namespace DumaLens.Services.Tests;
 public sealed class UserServiceTests : AuthTestBase
 {
     /// <summary>
-    /// Создание: пароль хэшируется, помечается временным, роль резолвится из справочника
+    /// Создание: пароль хэшируется, помечается временным, роль определяется по справочнику
     /// </summary>
     [SkippableFact]
     public async Task CreateShouldHashPasswordAndMarkTemporary()

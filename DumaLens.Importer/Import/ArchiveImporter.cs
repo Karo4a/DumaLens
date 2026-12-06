@@ -105,7 +105,7 @@ public sealed class ArchiveImporter
         var summary = new ImportSummary();
         var startedAt = dateTimeProvider.UtcNow();
 
-        // Миграции могут создавать индексы на десятках миллионов строк — дефолтные 30 с Npgsql не годятся
+        // Миграции могут создавать индексы на десятках миллионов строк — 30 с Npgsql по умолчанию не годятся
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
         await context.Database.MigrateAsync(cancellationToken);
         await catalog.Load(cancellationToken);

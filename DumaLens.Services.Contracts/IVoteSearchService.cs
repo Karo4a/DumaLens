@@ -8,7 +8,7 @@ namespace DumaLens.Services.Contracts;
 public interface IVoteSearchService
 {
     /// <summary>
-    /// Ищет голосования по запросу: валидация параметров, резолвинг ссылок, поиск, маппинг в модель сервиса
+    /// Ищет голосования по запросу: валидация параметров, разрешение ссылок, поиск, маппинг в модель сервиса
     /// </summary>
     /// <param name="query">Запрос поиска</param>
     /// <param name="cancellationToken">Токен отмены</param>

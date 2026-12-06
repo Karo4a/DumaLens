@@ -50,7 +50,7 @@ public sealed class BulkLoadSchema
     /// </remarks>
     public async Task PrepareAsync(bool bulk, CancellationToken ct)
     {
-        // DDL на десятках миллионов строк (CREATE INDEX, проверка FK) длится минуты — дефолтные 30 с не годятся
+        // DDL на десятках миллионов строк (CREATE INDEX, проверка FK) длится минуты — 30 с по умолчанию не годятся
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
         if (bulk)
         {

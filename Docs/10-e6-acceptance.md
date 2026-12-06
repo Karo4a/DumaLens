@@ -62,7 +62,7 @@
   (stage/outcome/source/result) теряли XML-описания. Дополнительно guard в `EnumNameSchemaFilter`
   (пропуск `$ref`/allOf-схем): без него фильтр инлайнит enum-значения в обёртки свойств и NSwag
   генерирует дубли enum-типов на каждое DTO вместо общих VoteStage/VoteOutcome/VoteResult/VoteSource
-  (breaking для клиента). Спека после фикса: 125/127, query-параметры Votes_Search 11/11 с description.
+  (breaking для клиента). Спека после фикса: 125/127, параметры запроса Votes_Search 11/11 с description.
 - NSwag-клиент регенерирован (временный Debug-хост на 5210; канонический url 5200 в ClientOptions.nswag
   возвращён): +24 строки XML-доков на 8 свойств, типы и контракты не изменились. Гейт после
   регенерации — 377/377, 0 skip.

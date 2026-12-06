@@ -86,7 +86,7 @@ public sealed class SozdImporter
     {
         var stopwatch = Stopwatch.StartNew();
         var summary = new SozdSummary();
-        // Наполненная база: миграции и построение индексов на больших таблицах идут дольше дефолтных 30 с
+        // Наполненная база: миграции и построение индексов на больших таблицах идут дольше 30 с по умолчанию
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
         await context.Database.MigrateAsync(cancellationToken);
         await robots.LoadAsync(options.BaseUrl, cancellationToken);

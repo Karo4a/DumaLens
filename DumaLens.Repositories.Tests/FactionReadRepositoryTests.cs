@@ -146,7 +146,7 @@ public class FactionReadRepositoryTests : DumaLensContextInMemory
     }
 
     /// <summary>
-    /// GetAllPeriods должен возвращать все неудалённые периоды всех фракций (Э5: резолвинг исторических названий)
+    /// GetAllPeriods должен возвращать все неудалённые периоды всех фракций (Э5: приведение исторических названий)
     /// </summary>
     [Fact]
     public async Task GetAllPeriodsShouldReturnActivePeriodsOfAllFactions()

@@ -114,7 +114,7 @@ public sealed class FactionStatsTests
 
     /// <summary>
     /// recalc-stats поднимает таймаут команд до 30 минут: пересчёт по десяткам миллионов строк
-    /// не укладывается в дефолтные 30 с Npgsql (на полной базе падал TimeoutException, откат транзакции)
+    /// не укладывается в 30 с Npgsql по умолчанию (на полной базе падал TimeoutException, откат транзакции)
     /// </summary>
     [SkippableFact]
     public async Task Recalc_RaisesCommandTimeout_ForFullScaleRebuild()

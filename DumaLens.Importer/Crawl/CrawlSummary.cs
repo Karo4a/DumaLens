@@ -41,7 +41,7 @@ public sealed class CrawlSummary
     public int MissingIds { get; set; }
 
     /// <summary>
-    /// Карточек отправлено в карантин (нарушения валидации; дедуп по SourceUrl)
+    /// Карточек отправлено в карантин (нарушения валидации; защита от дубликатов по SourceUrl)
     /// </summary>
     public int Quarantined { get; set; }
 

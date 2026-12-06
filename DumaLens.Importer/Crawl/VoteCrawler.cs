@@ -21,7 +21,7 @@ namespace DumaLens.Importer.Crawl;
 /// </summary>
 /// <remarks>
 /// Листинги дают исход и процент «За», которых нет в архиве; карточки — индивидуальные голоса.
-/// Уже импортированные голосования не перекачиваются (пропуск по SiteId), карантин дедуплицируется
+/// Уже импортированные голосования не перекачиваются (пропуск по SiteId), карантин очищается от дубликатов
 /// по SourceUrl — повторный запуск идемпотентен. Запись — пачками в одной транзакции,
 /// индивидуальные голоса и фракционные агрегаты — COPY (общий BulkCopyWriter с импортом архива).
 /// Пауза между запросами и повторы с экспоненциальной задержкой — вежливость к сайту.
@@ -93,7 +93,7 @@ public sealed class VoteCrawler
         var summary = new CrawlSummary();
         var baseUrl = options.BaseUrl.TrimEnd('/');
 
-        // Миграции могут создавать индексы на десятках миллионов строк — дефолтные 30 с Npgsql не годятся
+        // Миграции могут создавать индексы на десятках миллионов строк — 30 с Npgsql по умолчанию не годятся
         context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
         await context.Database.MigrateAsync(cancellationToken);
         await catalog.Load(cancellationToken);

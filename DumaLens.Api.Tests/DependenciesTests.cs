@@ -28,7 +28,7 @@ public class DependenciesTests : IClassFixture<TestWebApplicationFactory>
     }
 
     /// <summary>
-    /// Проверка резолва контроллеров (на Э0 контроллеров нет, цикл заработает с Э6)
+    /// Проверка разрешения контроллеров (на Э0 контроллеров нет, цикл заработает с Э6)
     /// </summary>
     [Fact]
     public void ControllerCoreShouldBeResolved()
@@ -47,7 +47,7 @@ public class DependenciesTests : IClassFixture<TestWebApplicationFactory>
     }
 
     /// <summary>
-    /// Проверка резолва базовых сервисов
+    /// Проверка разрешения базовых сервисов
     /// </summary>
     [Fact]
     public void CoreServicesShouldBeResolved()
