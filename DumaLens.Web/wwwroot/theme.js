@@ -1,9 +1,14 @@
 ﻿// Темы DumaLens: переключение data-theme + localStorage + системная тема; заполнение слайдеров.
 (function () {
     var root = document.documentElement;
+    function paintChrome(t) {
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) { meta.setAttribute('content', t === 'dark' ? '#22272e' : '#f6f8fa'); }
+    }
     function apply(t) {
         root.setAttribute('data-theme', t);
         try { localStorage.setItem('dl-theme', t); } catch (e) { }
+        paintChrome(t);
     }
     var init = 'light';
     try {
@@ -11,6 +16,7 @@
             || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     } catch (e) { }
     root.setAttribute('data-theme', init);
+    paintChrome(init);
     window.dlTheme = {
         get: function () { return root.getAttribute('data-theme') || 'light'; },
         set: apply,
