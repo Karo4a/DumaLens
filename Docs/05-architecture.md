@@ -213,7 +213,7 @@ ImportQuarantine — журнал аномалий импорта
 | `AuditEntries` | `UserId`, `Role`, `Action`, `EntityType`, `EntityId`, `BeforeJson`, `AfterJson`, `Reason`, `CreatedAt` | индекс (`EntityType`, `EntityId`), `CreatedAt`; только добавление записей |
 | `SavedQueries` | `OwnerId`, `Name`, `QueryString`, аудит | индекс `OwnerId`; unique (`OwnerId`, `Name`) |
 | `Collections` | `OwnerId`, `Name`, `Description`, аудит | индекс `OwnerId`; unique (`OwnerId`, `Name`) |
-| `CollectionItems` | `CollectionId`, `ItemType` (`vote`/`bill`), `ItemKey` | unique (`CollectionId`, `ItemType`, `ItemKey`); индекс `CollectionId` |
+| `CollectionItems` | `CollectionId`, `ItemType` (`vote`/`bill`), `ItemKey` | составной PK (`CollectionId`, `ItemType`, `ItemKey`) — уникальность и индекс по `CollectionId` |
 | `DataCorrections` | `EntityType`, `EntityId`, `Field`, `OldValue`, `NewValue`, `Reason`, `Status`, `CreatedBy`, `ReviewedBy` | индекс (`EntityType`, `EntityId`), `Status` |
 
 Строковые токены редакционного слоя в API — строчные (`instrument`, `active`, `manual`, `auto_keyword`, `applied`); преобразование имён перечислений C# выполняет `TagTokens`, чтобы БД, JSON и UI не расходились.
