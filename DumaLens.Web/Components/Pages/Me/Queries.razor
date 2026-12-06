@@ -31,10 +31,12 @@
                 <label class="field">
                     <span>Название</span>
                     <input class="ctl" @bind="name" placeholder="Например: НЛ за, КПРФ против" />
+                    <FieldError Errors="@queryErrors" Field="Name" />
                 </label>
                 <label class="field field-wide">
                     <span>Строка запроса</span>
                     <textarea class="ctl" rows="3" @bind="queryString" placeholder="/search?q=алкоголь&amp;convocation=8"></textarea>
+                    <FieldError Errors="@queryErrors" Field="QueryString" />
                     <span class="field-hint">@PreviewText()</span>
                 </label>
             </div>
@@ -115,7 +117,8 @@
     private Guid? editingId;
     private SavedQueryApiModel? pendingDelete;
     private string? error;
-    private string? message;
+        private string? message;
+        private readonly Dictionary<string, string> queryErrors = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<string, string> branchTitles = new Dictionary<string, string>();
     private IReadOnlyDictionary<int, string> blockTitles = new Dictionary<int, string>();
     private IReadOnlyDictionary<string, string> tagTitles = new Dictionary<string, string>();
@@ -225,10 +228,11 @@
     }
 
     private async Task SaveAsync()
-    {
-        error = null;
-        message = null;
-        try
+        {
+            error = null;
+            message = null;
+            queryErrors.Clear();
+            try
         {
             if (editingId is { } id)
             {
@@ -243,13 +247,9 @@
             CancelEdit();
             await LoadAsync();
         }
-        catch (ApiException<ApiValidationExceptionDetail> ex)
-        {
-            error = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
-        }
         catch (ApiException ex)
         {
-            error = ApiErrorText.Describe(ex);
+            error = ApiErrorText.ApplyValidationErrors(ex, queryErrors);
         }
         catch (HttpRequestException)
         {

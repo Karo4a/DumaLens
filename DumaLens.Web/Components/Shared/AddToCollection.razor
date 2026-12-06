@@ -1,12 +1,24 @@
-﻿@inject IMeClient Me
+@inject IMeClient Me
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
 <AuthorizeView>
     <Authorized>
-        <span class="collection-add-wrap">
+        <span class="collection-add-wrap @CssClass">
             <details class="collection-add">
-                <summary class="chip collection-add-toggle" @onclick="OnToggleAsync">В коллекцию</summary>
+                @if (IconOnly)
+                {
+                    <summary class="icon-btn collection-add-toggle" title="В коллекцию" aria-label="В коллекцию" @onclick="OnToggleAsync">
+                        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3.5 2.5h7v11L7 10.9l-3.5 2.6V2.5z" />
+                            <path d="M12.5 5.5v4M10.5 7.5h4" />
+                        </svg>
+                    </summary>
+                }
+                else
+                {
+                    <summary class="chip collection-add-toggle" @onclick="OnToggleAsync">В коллекцию</summary>
+                }
                 <div class="collection-add-menu">
                     @if (loading)
                     {
@@ -45,6 +57,18 @@
     /// </summary>
     [Parameter]
     public string ItemKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Кнопка-иконка вместо чипа с подписью (шапка карточки, строка выдачи)
+    /// </summary>
+    [Parameter]
+    public bool IconOnly { get; set; }
+
+    /// <summary>
+    /// Дополнительный css-класс обёртки (позиционирование в контейнере)
+    /// </summary>
+    [Parameter]
+    public string? CssClass { get; set; }
 
     private IReadOnlyList<CollectionApiModel> collections = [];
     private bool loaded;

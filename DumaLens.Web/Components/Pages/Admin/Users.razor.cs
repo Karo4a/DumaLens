@@ -27,6 +27,8 @@ public partial class Users : ComponentBase, IDisposable
     private bool loaded;
     private string? error;
     private (string Login, string Password)? resetResult;
+    private readonly Dictionary<string, string> createErrors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> editErrors = new(StringComparer.OrdinalIgnoreCase);
 
     private string createLogin = string.Empty;
     private string createName = string.Empty;
@@ -128,6 +130,7 @@ public partial class Users : ComponentBase, IDisposable
         }
         busy = true;
         error = null;
+        createErrors.Clear();
         try
         {
             await UsersClient.CreateAsync(new CreateUserRequestApiModel
@@ -147,7 +150,7 @@ public partial class Users : ComponentBase, IDisposable
         }
         catch (ApiException exception)
         {
-            error = ApiErrorText.Describe(exception);
+            error = ApiErrorText.ApplyValidationErrors(exception, createErrors);
         }
         catch (HttpRequestException)
         {
@@ -184,6 +187,7 @@ public partial class Users : ComponentBase, IDisposable
         }
         busy = true;
         error = null;
+        editErrors.Clear();
         try
         {
             await UsersClient.UpdateAsync(editUser.Id, new UpdateUserRequestApiModel
@@ -199,7 +203,7 @@ public partial class Users : ComponentBase, IDisposable
         }
         catch (ApiException exception)
         {
-            error = ApiErrorText.Describe(exception);
+            error = ApiErrorText.ApplyValidationErrors(exception, editErrors);
         }
         catch (HttpRequestException)
         {

@@ -6,6 +6,14 @@ window.dlScrollIntoView = function (id) {
     }
 };
 
+// Прокрутка к элементу с выравниванием по центру (раскрытие формы внутри карточки)
+window.dlScrollIntoViewCentered = function (id) {
+    const element = document.getElementById(id);
+    if (element) {
+        element.scrollIntoView({ block: 'center' });
+    }
+};
+
 // Позиция прокрутки: возвращается к тому же месту после перерисовки выдачи
 window.dlGetScrollY = function () {
     return window.scrollY;
@@ -59,7 +67,7 @@ window.dlSelectText = function (element) {
 };
 
 // Закрытие выпадающих меню (шапка, «В коллекцию») по клику вне и Esc
-var dlDismissables = 'details.nav-dropdown[open], details.collection-add[open]';
+var dlDismissables = 'details.nav-dropdown[open], details.collection-add[open], details.icon-menu[open]';
 
 document.addEventListener('click', function (event) {
     document.querySelectorAll(dlDismissables).forEach(function (item) {
@@ -90,9 +98,9 @@ document.addEventListener('click', function (event) {
     if (!target || !target.closest) {
         return;
     }
-    const item = target.closest('.nav-dropdown-menu a, .nav-dropdown-menu button');
+    const item = target.closest('.nav-dropdown-menu a, .nav-dropdown-menu button, .icon-menu-list button');
     if (item) {
-        const details = item.closest('details.nav-dropdown');
+        const details = item.closest('details');
         if (details) {
             details.open = false;
         }

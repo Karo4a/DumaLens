@@ -77,9 +77,9 @@
                 </select>
             </label>
             <label class="field">
-                            <span>Важность от</span>
-                            <input class="ctl" type="text" inputmode="decimal" @bind="minImportance" placeholder="0–10" title="Минимальная экспертная важность законопроекта: 0–10" />
-                        </label>
+                <span>Важность от</span>
+                <input class="ctl" type="text" inputmode="decimal" @bind="minImportance" placeholder="0–10" title="Минимальная экспертная важность законопроекта: 0–10" />
+            </label>
             <label class="field">
                 <span>Аспект тегов</span>
                 <select class="ctl" @bind="tagAspect" disabled="@(selectedTags.Count == 0)"
@@ -126,11 +126,29 @@
             <AuthorizeView>
                 <Authorized>
                     <div class="actions-right">
-                        <button type="button" class="btn-link" @onclick="SaveQuery">Сохранить запрос</button>
-                        <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
-                        <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
+                        <button type="button" class="icon-btn" @onclick="SaveQuery" title="Сохранить запрос в «Мои запросы»" aria-label="Сохранить запрос">
+                            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+                                <path d="M4 2.5h8v11L8 10.9l-4 2.6V2.5z" />
+                            </svg>
+                        </button>
+                        <details class="icon-menu">
+                            <summary class="icon-btn" title="Скачать выгрузку" aria-label="Скачать выгрузку">
+                                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M8 2.5v6.5" />
+                                    <path d="M5.2 6.3 8 9.1l2.8-2.8" />
+                                    <path d="M3 12.5h10" />
+                                </svg>
+                            </summary>
+                            <div class="icon-menu-list">
+                                <button type="button" @onclick='() => ExportAsync("csv")'>CSV</button>
+                                <button type="button" @onclick='() => ExportAsync("json")'>JSON</button>
+                            </div>
+                        </details>
                     </div>
                 </Authorized>
+                <NotAuthorized>
+                    <span class="actions-right export-hint">Экспорт и сохранение запросов — после <a href="/login">входа</a></span>
+                </NotAuthorized>
             </AuthorizeView>
         </div>
     </div>

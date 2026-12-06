@@ -16,6 +16,11 @@
         <div class="banner success">@success</div>
     }
 
+    @if (error != null)
+    {
+        <div class="banner error" role="alert">@error</div>
+    }
+
     @if (loading)
     {
         <LoadingBlock />
@@ -244,6 +249,7 @@
                                 <label class="field">
                                     <span>Название</span>
                                     <input class="ctl" @bind="editTitle" @bind:event="oninput" />
+                                    <FieldError Errors="@editErrors" Field="Title" />
                                 </label>
                                 <label class="field">
                                     <span>Машинное имя</span>
@@ -252,6 +258,7 @@
                                 <label class="field field-wide">
                                     <span>Определение</span>
                                     <input class="ctl" @bind="editDescription" @bind:event="oninput" />
+                                    <FieldError Errors="@editErrors" Field="Description" />
                                 </label>
                             </div>
                             <button class="btn-primary" type="submit" disabled="@busy">Сохранить</button>
@@ -333,10 +340,12 @@
                     <label class="field">
                         <span>Машинное имя (латиница, дефисы)</span>
                         <input class="ctl" @bind="createSlug" @bind:event="oninput" autocomplete="off" />
+                        <FieldError Errors="@createErrors" Field="Slug" />
                     </label>
                     <label class="field">
                         <span>Название</span>
                         <input class="ctl" @bind="createTitle" @bind:event="oninput" autocomplete="off" />
+                        <FieldError Errors="@createErrors" Field="Title" />
                     </label>
                     <label class="field">
                         <span>Аспект</span>
@@ -345,10 +354,12 @@
                             <option value="subject">Предмет</option>
                             <option value="direction">Направление</option>
                         </select>
+                        <FieldError Errors="@createErrors" Field="Aspect" />
                     </label>
                     <label class="field field-wide">
                         <span>Определение</span>
                         <input class="ctl" @bind="createDescription" @bind:event="oninput" />
+                        <FieldError Errors="@createErrors" Field="Description" />
                     </label>
                     <div class="field field-check">
                         <span>Экспериментальный</span>

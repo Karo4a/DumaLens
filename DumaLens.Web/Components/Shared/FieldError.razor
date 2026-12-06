@@ -1,0 +1,21 @@
+@* Сообщение валидации под полем формы: показывается, только если сервер вернул ошибку для этого поля *@
+@if (Text != null)
+{
+    <span class="field-error" role="alert">@Text</span>
+}
+
+@code {
+    /// <summary>
+    /// Ошибки валидации по полям (ключи — имена полей Api)
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, string>? Errors { get; set; }
+
+    /// <summary>
+    /// Имя поля Api (PascalCase, как в InvalidateItemModel.Field)
+    /// </summary>
+    [Parameter]
+    public string Field { get; set; } = string.Empty;
+
+    private string? Text => Errors != null && Errors.TryGetValue(Field, out var message) ? message : null;
+}

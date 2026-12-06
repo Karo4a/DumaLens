@@ -52,6 +52,8 @@ public partial class Tags : ComponentBase, IDisposable
     private string queueEntityType = string.Empty;
     private readonly Dictionary<string, string> rejectReasons = [];
     private readonly Dictionary<string, string> rejectErrors = [];
+    private readonly Dictionary<string, string> createErrors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> editErrors = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Загрузка справочника при готовности состояния пользователя
@@ -135,6 +137,7 @@ public partial class Tags : ComponentBase, IDisposable
         archiveReason = string.Empty;
         confirmMode = null;
         modalError = null;
+        editErrors.Clear();
         success = null;
     }
 
@@ -144,6 +147,7 @@ public partial class Tags : ComponentBase, IDisposable
         selected = null;
         confirmMode = null;
         modalError = null;
+        editErrors.Clear();
         if (tagId is { } id)
         {
             try
@@ -212,6 +216,7 @@ public partial class Tags : ComponentBase, IDisposable
 
     private async Task CreateAsync()
     {
+        createErrors.Clear();
         await ExecuteAsync(
             () => TagsClient.CreateAsync(new CreateTagRequestApiModel
             {
@@ -221,7 +226,8 @@ public partial class Tags : ComponentBase, IDisposable
                 Description = string.IsNullOrWhiteSpace(createDescription) ? null : createDescription.Trim(),
                 IsExperimental = createExperimental,
             }),
-            $"Тег «{createTitle.Trim()}» создан");
+            $"Тег «{createTitle.Trim()}» создан",
+            createErrors);
         if (error == null)
         {
             createSlug = string.Empty;
@@ -239,12 +245,13 @@ public partial class Tags : ComponentBase, IDisposable
         }
 
         await ExecuteAsync(
-            () => TagsClient.UpdateAsync(selected.Id, new UpdateTagRequestApiModel
-            {
-                Title = editTitle.Trim(),
-                Description = string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),
-            }),
-            "Тег сохранён");
+                    () => TagsClient.UpdateAsync(selected.Id, new UpdateTagRequestApiModel
+                    {
+                        Title = editTitle.Trim(),
+                        Description = string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),
+                    }),
+                    "Тег сохранён",
+                    editErrors);
     }
 
     private void BeginMerge()
@@ -373,11 +380,15 @@ public partial class Tags : ComponentBase, IDisposable
         }
     }
 
-    private async Task ExecuteAsync(Func<Task> action, string successMessage)
+    private async Task ExecuteAsync(Func<Task> action, string successMessage, IDictionary<string, string>? fieldErrors = null)
     {
         busy = true;
         error = null;
         success = null;
+        if (fieldErrors != null)
+        {
+            fieldErrors.Clear();
+        }
         try
         {
             await action();
@@ -386,7 +397,9 @@ public partial class Tags : ComponentBase, IDisposable
         }
         catch (ApiException exception)
         {
-            error = ApiErrorText.Describe(exception);
+            error = fieldErrors != null
+                ? ApiErrorText.ApplyValidationErrors(exception, fieldErrors)
+                : ApiErrorText.Describe(exception);
         }
         catch (HttpRequestException)
         {

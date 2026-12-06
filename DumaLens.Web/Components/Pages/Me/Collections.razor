@@ -32,10 +32,12 @@
                 <label class="field">
                     <span>Название</span>
                     <input class="ctl" @bind="newName" />
+                    <FieldError Errors="@createErrors" Field="Name" />
                 </label>
                 <label class="field field-wide">
                     <span>Описание</span>
                     <input class="ctl" @bind="newDescription" />
+                    <FieldError Errors="@createErrors" Field="Description" />
                 </label>
             </div>
             <div class="filter-actions">
@@ -68,6 +70,10 @@
                 <div class="section-head">
                     <h2>@selected.Name</h2>
                     <div class="section-actions">
+                        @if (!editingCollection)
+                        {
+                            <button type="button" class="btn-ghost" @onclick="StartCollectionEdit">Изменить</button>
+                        }
                         <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
                         <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
                         <button type="button" class="btn-link danger" @onclick="AskDeleteCollection">Удалить коллекцию</button>
@@ -75,21 +81,27 @@
                 </div>
                 @if (!string.IsNullOrEmpty(selected.Description))
                 {
-                    <p class="table-note">@selected.Description</p>
+                    <p class="collection-description">@selected.Description</p>
                 }
-                <div class="filters-grid">
-                    <label class="field">
-                        <span>Название</span>
-                        <input class="ctl" @bind="editName" />
-                    </label>
-                    <label class="field field-wide">
-                        <span>Описание</span>
-                        <input class="ctl" @bind="editDescription" />
-                    </label>
-                </div>
-                <div class="filter-actions">
-                    <button type="button" class="btn-primary" @onclick="UpdateAsync">Сохранить коллекцию</button>
-                </div>
+                @if (editingCollection)
+                {
+                    <div class="filters-grid">
+                        <label class="field">
+                            <span>Название</span>
+                            <input class="ctl" @bind="editName" />
+                            <FieldError Errors="@editErrors" Field="Name" />
+                        </label>
+                        <label class="field field-wide">
+                            <span>Описание</span>
+                            <input class="ctl" @bind="editDescription" />
+                            <FieldError Errors="@editErrors" Field="Description" />
+                        </label>
+                    </div>
+                    <div class="filter-actions">
+                        <button type="button" class="btn-primary" @onclick="UpdateAsync">Сохранить коллекцию</button>
+                        <button type="button" class="btn-link" @onclick="CancelCollectionEdit">Отмена</button>
+                    </div>
+                }
                 @if (selected.Items.Count == 0)
                 {
                     <EmptyState Message="В коллекции нет элементов." />
@@ -169,6 +181,9 @@
     private string? message;
     private bool confirmDeleteCollection;
     private CollectionItemApiModel? pendingRemoval;
+    private readonly Dictionary<string, string> createErrors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> editErrors = new(StringComparer.OrdinalIgnoreCase);
+    private bool editingCollection;
 
     /// <summary>
     /// Выбранная коллекция восстанавливается из адреса (?collection=id): перезагрузка и «назад» выбор не теряют
@@ -257,6 +272,7 @@
     {
         error = null;
         message = null;
+        createErrors.Clear();
         try
         {
             var created = await Me.CreateCollectionAsync(new CreateCollectionRequestApiModel
@@ -270,13 +286,9 @@
             await LoadAsync();
             await SelectAsync(created.Id);
         }
-        catch (ApiException<ApiValidationExceptionDetail> ex)
-        {
-            error = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
-        }
         catch (ApiException ex)
         {
-            error = ApiErrorText.Describe(ex);
+            error = ApiErrorText.ApplyValidationErrors(ex, createErrors);
         }
         catch (HttpRequestException)
         {
@@ -296,6 +308,8 @@
             selected = await Me.GetCollectionAsync(id);
             editName = selected.Name;
             editDescription = selected.Description ?? string.Empty;
+            editingCollection = false;
+            editErrors.Clear();
             if (updateUrl)
             {
                 Nav.NavigateTo($"/me/collections?collection={id}", replace: true);
@@ -315,6 +329,33 @@
         }
     }
 
+    /// <summary>
+    /// Открытие формы правки названия и описания: просмотр коллекции не перекрывается полями
+    /// </summary>
+    private void StartCollectionEdit()
+    {
+        if (selected == null)
+        {
+            return;
+        }
+
+        editName = selected.Name;
+        editDescription = selected.Description ?? string.Empty;
+        editErrors.Clear();
+        editingCollection = true;
+    }
+
+    private void CancelCollectionEdit()
+    {
+        editingCollection = false;
+        editErrors.Clear();
+        if (selected != null)
+        {
+            editName = selected.Name;
+            editDescription = selected.Description ?? string.Empty;
+        }
+    }
+
     private async Task UpdateAsync()
     {
         if (selected == null)
@@ -323,6 +364,7 @@
         }
         error = null;
         message = null;
+        editErrors.Clear();
         try
         {
             var updated = await Me.UpdateCollectionAsync(selected.Id, new UpdateCollectionRequestApiModel
@@ -333,16 +375,19 @@
             selected.Name = updated.Name;
             selected.Description = updated.Description;
             selected.UpdatedAt = updated.UpdatedAt;
+            var summary = collections.FirstOrDefault(collection => collection.Id == selected.Id);
+            if (summary != null)
+            {
+                summary.Name = updated.Name;
+                summary.Description = updated.Description;
+                summary.UpdatedAt = updated.UpdatedAt;
+            }
             message = "Коллекция сохранена.";
-            await LoadAsync();
-        }
-        catch (ApiException<ApiValidationExceptionDetail> ex)
-        {
-            error = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
+            editingCollection = false;
         }
         catch (ApiException ex)
         {
-            error = ApiErrorText.Describe(ex);
+            error = ApiErrorText.ApplyValidationErrors(ex, editErrors);
         }
         catch (HttpRequestException)
         {

@@ -33,6 +33,7 @@ public class CollectionsPageTests : TestContext
         {
             Id = id,
             Name = "Моя коллекция",
+            Description = "Странные голосования",
             VoteCount = 1,
             Items = new List<CollectionItemApiModel>
             {
@@ -56,6 +57,9 @@ public class CollectionsPageTests : TestContext
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Моя коллекция"));
         cut.FindAll("button").First(button => button.TextContent.Contains("Моя коллекция")).Click();
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Голосование № 42"));
+        cut.Markup.Should().Contain("Странные голосования", "описание видно в режиме просмотра");
+        cut.FindAll("button").First(button => button.TextContent.Contains("Изменить")).Click();
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Сохранить коллекцию"));
         cut.FindAll("input.ctl").Skip(2).First().Change("Моя коллекция (новое)");
         cut.FindAll("button").First(button => button.TextContent.Contains("Сохранить коллекцию")).Click();
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Моя коллекция (новое)"));

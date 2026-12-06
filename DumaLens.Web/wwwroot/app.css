@@ -56,8 +56,21 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
 .btn-link.danger { color:var(--r-against); }
 .btn-danger { background:var(--r-against); color:#fff; border:none; padding:11px 22px; border-radius:var(--radius); font-size:15px; font-weight:600; cursor:pointer; }
 .btn-danger:hover { filter:brightness(1.07); }
+.icon-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; border:1px solid var(--border-soft); border-radius:6px; background:var(--bg); color:var(--muted); cursor:pointer; list-style:none; }
+.icon-btn:hover { border-color:var(--accent); color:var(--accent); }
+.icon-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.icon-btn::-webkit-details-marker { display:none; }
+.icon-btn svg { width:16px; height:16px; display:block; }
+.icon-menu { position:relative; display:inline-block; }
+.icon-menu-list { position:absolute; right:0; top:calc(100% + 6px); z-index:35; min-width:120px; padding:5px; display:flex; flex-direction:column; gap:2px; background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:var(--shadow); }
+.icon-menu-list button { display:block; width:100%; padding:6px 10px; border:0; border-radius:6px; background:none; color:var(--text); font:inherit; font-size:13.5px; text-align:left; cursor:pointer; }
+.icon-menu-list button:hover { background:var(--accent-soft); }
+.export-hint { color:var(--muted); font-size:12.5px; }
+.export-hint a { color:var(--accent); }
 .hint { color:var(--muted); font-size:12.5px; }
 .field-hint { color:var(--muted); font-size:12px; }
+.field-error { color:var(--r-against); font-size:12px; margin-top:3px; }
+.field:has(.field-error) .ctl { border-color:var(--r-against); }
 .req { color:var(--r-against); }
 
 .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
@@ -113,8 +126,10 @@ textarea.ctl { resize: vertical; min-height: 76px; max-height: 40vh; }
 .result-row:hover { border-color:var(--accent); }
 .result-title { font-size:15.5px; font-weight:600; display:block; margin-bottom:7px; color:var(--text); }
 .result-title:hover { color:var(--accent); }
+.result-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; }
 .result-meta { display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:9px; }
-.chip { background:var(--bg); border:1px solid var(--border-soft); color:var(--muted); border-radius:5px; padding:2px 8px; font-size:12.5px; }
+.result-status { display:flex; align-items:center; gap:7px; margin-left:auto; }
+.chip { background:var(--bg); border:1px solid var(--border-soft); color:var(--muted); border-radius:5px; padding:2px 8px; font-size:12.5px; display:inline-flex; align-items:center; }
 button.chip { font:inherit; cursor:pointer; text-align:left; }
 button.chip:not([aria-pressed="true"]):hover { border-color:var(--muted); background:color-mix(in srgb, var(--accent) 14%, var(--bg)); color:var(--text); }
 a.chip:hover { border-color:var(--accent); color:var(--text); text-decoration:none; }
@@ -124,7 +139,7 @@ label.chip input[type="checkbox"] { position:absolute; width:1px; height:1px; ma
 /* Наведение — светлый акцентный тон: заливка и жирный текст остаются признаком выбора */
 label.chip:not(:has(input:checked)):hover { border-color:var(--muted); background:color-mix(in srgb, var(--accent) 14%, var(--bg)); color:var(--text); }
 label.chip:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
-.result-date { color:var(--muted); font-size:13px; margin-left:auto; }
+.result-date { color:var(--muted); font-size:13px; }
 .mini-factions { display:flex; gap:14px; flex-wrap:wrap; align-items:baseline; }
 .mini-legend { color:var(--muted); font-size:12px; font-weight:600; }
 .mini-fac { display:inline-flex; align-items:baseline; gap:5px; font-size:13px; min-width:96px; }
@@ -355,7 +370,7 @@ body:has(.modal-backdrop) { overflow:hidden; }
   .nav-link { min-height:44px; display:inline-flex; align-items:center; }
   .nav-links { scrollbar-width:none; }
   .nav-links::-webkit-scrollbar { display:none; }
-  a.chip, button.chip, label.chip { min-height:44px; padding:0 12px; display:inline-flex; align-items:center; }
+  .chip { min-height:26px; }
   .queue-filters { grid-template-columns:1fr; }
 }
 
@@ -370,7 +385,7 @@ body:has(.modal-backdrop) { overflow:hidden; }
   html, body { background:#ffffff; }
   .navbar, .app-footer, .search-bar, .filters, .sort, .pager,
     .theme-toggle, .btn-primary, .btn-ghost, .btn-link, .presets, .basis-toggle,
-    .cond-del, .card-links, .crumbs, .importance-editor, .collection-add { display:none !important; }
+    .cond-del, .card-links, .crumbs, .importance-editor, .collection-add, .icon-btn, .icon-menu, .export-hint { display:none !important; }
   .wrap { max-width:none; padding:0; }
   .print-filters { display:block; font-size:12.5px; color:var(--muted); margin:0 0 12px; }
   .card, .result-row, .dep-group, .stat-card, .matrix tr { box-shadow:none; break-inside:avoid; page-break-inside:avoid; }
@@ -383,8 +398,7 @@ body:has(.modal-backdrop) { overflow:hidden; }
 /* Редакционные теги (v1.1) */
 .tag-section { padding:22px 26px; margin-bottom:16px; }
 .tag-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-top:10px; }
-.result-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.result-tags .chip { font-size:12px; }
+.result-row .result-title { min-width:0; }
 .table-scroll.is-paged { max-height:none; }
 .row-error { color:var(--r-against); font-size:12.5px; margin-top:5px; }
 .audit-object { display:flex; flex-direction:column; gap:2px; }
@@ -423,4 +437,5 @@ body:has(.modal-backdrop) { overflow:hidden; }
 .result-tools { margin-left: auto; }
 .row-actions { white-space: nowrap; }
 .query-link { text-align: left; }
+.collection-description { margin: 0 0 14px; padding-left: 10px; border-left: 3px solid var(--border); color: var(--text); font-size: 14.5px; max-width: 80ch; }
 .matrix .query-condition { min-width: 220px; }

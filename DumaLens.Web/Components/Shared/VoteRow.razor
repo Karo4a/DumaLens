@@ -1,6 +1,9 @@
-﻿<article class="result-row">
+<article class="result-row">
     <div class="result-main">
-        <a class="result-title" href="/votes/@Vote.Id">@Vote.Title</a>
+        <div class="result-head">
+            <a class="result-title" href="/votes/@Vote.Id">@Vote.Title</a>
+            <AddToCollection ItemType="vote" ItemKey="@Vote.Id.ToString()" IconOnly="true" />
+        </div>
         <div class="result-meta">
             @if (!string.IsNullOrEmpty(Vote.BillNumber))
             {
@@ -8,27 +11,26 @@
             }
             <span class="chip">@UiFormat.StageLabel(Vote.Stage)</span>
             <span class="chip">@Vote.Convocation созыв</span>
-            <span class="result-date">@UiFormat.DateTimeLabel(Vote.VotedAt)</span>
-            <ResultBadge Text="@UiFormat.OutcomeLabel(Vote.Outcome)" CssClass="@UiFormat.OutcomeClass(Vote.Outcome)" Small="true" />
+            @if (Vote.Tags is { Count: > 0 } tags)
+            {
+                @foreach (var tag in tags.Take(3))
+                {
+                    <a class="chip" href="@($"/search?tags={Uri.EscapeDataString(tag.Slug)}")" title="@tag.Description">@tag.Title</a>
+                }
+                @if (tags.Count > 3)
+                {
+                    <span class="chip">+@(tags.Count - 3)</span>
+                }
+            }
             @if (Vote.ExpertScore.HasValue)
             {
                 <span class="chip chip-importance" title="Экспертная важность законопроекта">Важность @Vote.ExpertScore.Value.ToString("0.#")</span>
             }
-            <span class="result-tools"><AddToCollection ItemType="vote" ItemKey="@Vote.Id.ToString()" /></span>
+            <span class="result-status">
+                <span class="result-date">@UiFormat.DateTimeLabel(Vote.VotedAt)</span>
+                <ResultBadge Text="@UiFormat.OutcomeLabel(Vote.Outcome)" CssClass="@UiFormat.OutcomeClass(Vote.Outcome)" Small="true" />
+            </span>
         </div>
-        @if (Vote.Tags is { Count: > 0 } tags)
-        {
-            <div class="result-tags">
-                @foreach (var tag in tags.Take(4))
-                {
-                    <a class="chip" href="@($"/search?tags={Uri.EscapeDataString(tag.Slug)}")" title="@tag.Description">@tag.Title</a>
-                }
-                @if (tags.Count > 4)
-                {
-                    <span class="chip">+@(tags.Count - 4)</span>
-                }
-            </div>
-        }
         @if (Vote.FactionStats.Count > 0)
         {
             <div class="mini-factions">

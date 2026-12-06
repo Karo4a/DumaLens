@@ -112,6 +112,105 @@ public static class ApiErrorText
     }
 
     /// <summary>
+    /// Раскладывает ошибки валидации 422 по полям формы; сообщения без поля возвращает текстом для общего баннера.
+    /// Понимает и типизированную ошибку, и обычную ApiException: тело ответа разбирается напрямую.
+    /// </summary>
+    /// <param name="exception">Ошибка клиента</param>
+    /// <param name="fieldErrors">Словарь «поле → сообщение», заполняется заново</param>
+    public static string? ApplyValidationErrors(ApiException exception, IDictionary<string, string> fieldErrors)
+    {
+        fieldErrors.Clear();
+        var parsed = ReadValidationErrors(exception.Response);
+        if (parsed.Count == 0)
+        {
+            return Describe(exception);
+        }
+
+        var free = new List<string>();
+        foreach (var (field, message) in parsed)
+        {
+            if (string.IsNullOrWhiteSpace(field))
+            {
+                free.Add(message);
+            }
+            else
+            {
+                fieldErrors[field] = message;
+            }
+        }
+
+        return free.Count > 0 ? string.Join("; ", free) : null;
+    }
+
+    /// <summary>
+    /// Ошибки валидации из тела ответа: пары «поле — сообщение»
+    /// </summary>
+    private static List<(string? Field, string Message)> ReadValidationErrors(string? response)
+    {
+        var result = new List<(string? Field, string Message)>();
+        if (string.IsNullOrWhiteSpace(response))
+        {
+            return result;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(response);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("errors", out var errors))
+            {
+                return result;
+            }
+
+            if (errors.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in errors.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        result.Add((null, item.GetString()!));
+                        continue;
+                    }
+
+                    var message = item.TryGetProperty("message", out var value) && value.ValueKind == JsonValueKind.String
+                        ? value.GetString()
+                        : null;
+                    var field = item.TryGetProperty("field", out var fieldValue) && fieldValue.ValueKind == JsonValueKind.String
+                        ? fieldValue.GetString()
+                        : null;
+                    if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        result.Add((field, message));
+                    }
+                }
+            }
+            else if (errors.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var field in errors.EnumerateObject())
+                {
+                    if (field.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in field.Value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String))
+                        {
+                            result.Add((field.Name, item.GetString()!));
+                        }
+                    }
+                    else if (field.Value.ValueKind == JsonValueKind.String)
+                    {
+                        result.Add((field.Name, field.Value.GetString()!));
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Тело не JSON — ошибка покажется общим текстом
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Текст 429 с ожиданием из заголовка Retry-After (если сервер его прислал)
     /// </summary>
     private static string TooManyRequests(ApiException exception, string? message)

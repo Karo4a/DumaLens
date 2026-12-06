@@ -23,7 +23,7 @@ else if (bill != null)
             {
                 <a class="ext" href="@bill.SozdUrl" target="_blank" rel="noopener">Карточка в СОЗД ↗</a>
             }
-            <span class="result-tools"><AddToCollection ItemType="bill" ItemKey="@bill.Number" /></span>
+            <AddToCollection ItemType="bill" ItemKey="@bill.Number" CssClass="result-tools" IconOnly="true" />
         </div>
     </div>
 
@@ -163,7 +163,7 @@ else if (bill != null)
                     }
                     else
                     {
-                        <form class="importance-form" @onsubmit="SaveImportanceAsync" @onsubmit:preventDefault>
+                        <form id="importance-form" class="importance-form" @onsubmit="SaveImportanceAsync" @onsubmit:preventDefault>
                             <label class="field">
                                 <span>Оценка <span class="req" aria-hidden="true">*</span></span>
                                 <input class="ctl" type="text" inputmode="decimal" @bind="importanceScore" placeholder="0–10" />
@@ -244,6 +244,9 @@ else if (bill != null)
     [Inject]
     private IBillsClient Bills { get; set; } = default!;
 
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
     private BillApiModel? bill;
     private bool loading = true;
     private string? error;
@@ -253,6 +256,7 @@ else if (bill != null)
     private bool importanceEditing;
     private string? importanceError;
     private string? importanceMessage;
+    private bool scrollToImportanceForm;
 
     /// <summary>
     /// Открытие формы экспертной оценки (просмотр и правка разделены)
@@ -262,6 +266,28 @@ else if (bill != null)
         importanceError = null;
         importanceMessage = null;
         importanceEditing = true;
+        scrollToImportanceForm = true;
+    }
+
+    /// <summary>
+    /// После открытия форма прокручивается в видимую область: кнопка сохранения не должна оставаться за экраном
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollToImportanceForm)
+        {
+            return;
+        }
+
+        scrollToImportanceForm = false;
+        try
+        {
+            await JS.InvokeVoidAsync("dlScrollIntoViewCentered", "importance-form");
+        }
+        catch (JSException)
+        {
+            // без JS форма просто остаётся на своём месте
+        }
     }
 
     /// <summary>
