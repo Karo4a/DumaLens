@@ -48,13 +48,55 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
     async Task<VoteSearchResultModel> IVoteSearchService.Search(VoteSearchQueryModel query, CancellationToken cancellationToken)
     {
         await validateService.Validate(query, cancellationToken);
+        var spec = await BuildSpec(query, cancellationToken);
+        if (spec == null)
+        {
+            return EmptyPage(query);
+        }
+        var page = await voteReadRepository.Search(spec, cancellationToken);
+        await AttachTags(page.Items, cancellationToken);
+        return mapper.Map<VoteSearchResultModel>(page);
+    }
+
+    async Task<VoteSearchExportModel> IVoteSearchService.Export(VoteSearchQueryModel query, int maxRows, CancellationToken cancellationToken)
+    {
+        await validateService.Validate(query, cancellationToken);
+        var spec = await BuildSpec(query, cancellationToken);
+        if (spec == null)
+        {
+            return new VoteSearchExportModel();
+        }
+        // Одна страница на весь лимит: на одну строку больше, чтобы отличить «ровно лимит» от «больше лимита»
+        spec.Page = 1;
+        spec.PageSize = maxRows + 1;
+        var page = await voteReadRepository.Search(spec, cancellationToken);
+        if (page.TotalCount > maxRows)
+        {
+            throw new DumaLensValidationException([InvalidateItemModel.New(
+                nameof(query.PageSize),
+                $"Выборка содержит {page.TotalCount} строк — больше лимита экспорта ({maxRows}). Сузьте фильтр.")]);
+        }
+        await AttachTags(page.Items, cancellationToken);
+        return new VoteSearchExportModel
+        {
+            TotalCount = page.TotalCount,
+            Items = mapper.Map<IReadOnlyCollection<VoteSearchItemModel>>(page.Items),
+        };
+    }
+
+    /// <summary>
+    /// Строит спецификацию поиска: валидированные параметры запроса и разрешённые ссылки
+    /// </summary>
+    /// <returns>Спецификация или null, если фильтр гарантированно не даёт совпадений</returns>
+    private async Task<VoteSearchSpec?> BuildSpec(VoteSearchQueryModel query, CancellationToken cancellationToken)
+    {
         Guid? convocationId = null;
         if (query.Convocation is { } convocationNumber)
         {
             var convocation = await convocationReadRepository.GetByNumber(convocationNumber, cancellationToken);
             if (convocation == null)
             {
-                return EmptyPage(query);
+                return null;
             }
             convocationId = convocation.Id;
         }
@@ -64,12 +106,12 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
             var bill = await billReadRepository.GetByNumber(query.BillNumber.Trim(), cancellationToken);
             if (bill == null)
             {
-                return EmptyPage(query);
+                return null;
             }
             billId = bill.Id;
         }
         var conditions = await ResolveFactionConditions(query.FactionConditions, cancellationToken);
-        var spec = new VoteSearchSpec
+        return new VoteSearchSpec
         {
             Query = string.IsNullOrWhiteSpace(query.Query) ? null : query.Query.Trim(),
             ConvocationId = convocationId,
@@ -81,6 +123,7 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
             HasResults = query.HasResults ?? (conditions.Count > 0 ? true : null),
             LegalBranch = string.IsNullOrWhiteSpace(query.LegalBranch) ? null : query.LegalBranch.Trim(),
             ThematicBlockId = query.ThematicBlock,
+            MinExpertImportance = query.MinExpertImportance,
             TagSlugs = query.Tags
                 .Where(slug => !string.IsNullOrWhiteSpace(slug))
                 .Select(slug => slug.Trim())
@@ -94,16 +137,22 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
             Page = query.Page,
             PageSize = query.PageSize,
         };
-        var page = await voteReadRepository.Search(spec, cancellationToken);
-        if (page.Items.Count > 0)
+    }
+
+    /// <summary>
+    /// Догружает approved-теги на строки выдачи одним пакетным запросом
+    /// </summary>
+    private async Task AttachTags(IReadOnlyCollection<VoteSearchDbModel> items, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
         {
-            var tagsByVote = await tagReadRepository.GetApprovedTagsForVotes(page.Items.Select(x => x.Id).ToList(), cancellationToken);
-            foreach (var item in page.Items)
-            {
-                item.Tags = tagsByVote.TryGetValue(item.Id, out var tags) ? tags : [];
-            }
+            return;
         }
-        return mapper.Map<VoteSearchResultModel>(page);
+        var tagsByVote = await tagReadRepository.GetApprovedTagsForVotes(items.Select(x => x.Id).ToList(), cancellationToken);
+        foreach (var item in items)
+        {
+            item.Tags = tagsByVote.TryGetValue(item.Id, out var tags) ? tags : [];
+        }
     }
 
     /// <summary>
@@ -167,7 +216,7 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
     /// Пустая выдача для фильтра без совпадений (неизвестный номер законопроекта или созыва)
     /// </summary>
     private static VoteSearchResultModel EmptyPage(VoteSearchQueryModel query)
-        => new VoteSearchResultModel
+        => new()
         {
             TotalCount = 0,
             Page = query.Page,

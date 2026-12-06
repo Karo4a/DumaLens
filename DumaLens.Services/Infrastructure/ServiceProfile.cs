@@ -29,6 +29,7 @@ public class ServiceProfile : Profile
         CreateMap<DeputyVoteDbModel, DeputyVoteItemModel>();
         CreateMap<BillLegalBranchDbModel, BillLegalBranchModel>();
         CreateMap<BillThematicBlockDbModel, BillThematicBlockModel>();
+        CreateMap<BillImportanceDbModel, ImportanceModel>();
         CreateMap<BillDetailsDbModel, BillClassificationModel>()
             .ForMember(destination => destination.Form, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.Form))
             .ForMember(destination => destination.ResponsibleCommittee, option => option.MapFrom(source => source.OfficialAttributes == null ? (string?)null : source.OfficialAttributes.ResponsibleCommittee))
@@ -39,6 +40,7 @@ public class ServiceProfile : Profile
         CreateMap<BillDetailsDbModel, BillCardModel>()
             .ForMember(destination => destination.SozdUrl, option => option.MapFrom(source => Bill.SozdUrlPrefix + source.Number))
             .ForMember(destination => destination.Classification, option => option.MapFrom(source => source))
+            .ForMember(destination => destination.Importance, option => option.MapFrom(source => source.Importance))
             .ForMember(destination => destination.Tags, option => option.Ignore());
         CreateMap<BillVoteDbModel, BillVoteModel>()
             .ForMember(destination => destination.VotedAt, option => option.MapFrom(source => source.VotedAt.ToOffset(TimeSpan.FromMinutes(source.UtcOffsetMinutes))));

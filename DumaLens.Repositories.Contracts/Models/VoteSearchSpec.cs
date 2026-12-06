@@ -69,6 +69,14 @@ public class VoteSearchSpec
     public bool SummaryTopLevelBranch { get; set; }
 
     /// <summary>
+    /// Минимальная экспертная важность законопроекта (0–10); null — без фильтра
+    /// </summary>
+    /// <remarks>
+    /// Голосования без законопроекта в фильтр не попадают (05-architecture.md §3.4).
+    /// </remarks>
+    public decimal? MinExpertImportance { get; set; }
+
+    /// <summary>
     /// Машинные имена тегов фильтра (не более 10); пусто — без фильтра
     /// </summary>
     /// <remarks>

@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using DumaLens.Context;
 using DumaLens.Context.Tests;
+using DumaLens.Entities;
 using DumaLens.Entities.Contracts.Enums;
 using DumaLens.Repositories.ReadRepositories;
 using DumaLens.Repositories.Tests.Infrastructure;
@@ -411,4 +412,42 @@ public sealed class VoteSearchIntegrationTests : IAsyncLifetime
     /// </summary>
     private static DateTimeOffset MoscowTime(int year, int month, int day, int hour, int minute, int offsetHours)
         => new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.FromHours(offsetHours)).ToUniversalTime();
+
+    /// <summary>
+    /// Фильтр minExpertImportance и сортировка importanceDesc на PostgreSQL: оценка законопроекта
+    /// наследуется голосованиями, NULL-оценки при DESC идут последними (явный ключ, не NULLS FIRST)
+    /// </summary>
+    [SkippableFact]
+    public async Task SearchImportanceFilterAndSortShouldWorkOnPostgres()
+    {
+        Skip.If(fixture.SkipReason != null, fixture.SkipReason);
+        var convocation = await seed.GetOrAddConvocation(8);
+        var ratedBill = await seed.GetOrAddBill("1400001-8");
+        var unratedBill = await seed.GetOrAddBill("1400002-8");
+        var rated = await seed.AddVote(convocation, "Оценённый законопроект", MoscowTime(2024, 5, 10, 12, 0, 3), bill: ratedBill);
+        var unrated = await seed.AddVote(convocation, "Без оценки", MoscowTime(2024, 5, 12, 12, 0, 3), bill: unratedBill);
+        var procedural = await seed.AddVote(convocation, "Процедурное", MoscowTime(2024, 5, 11, 12, 0, 3));
+        var stamp = DateTimeOffset.UtcNow;
+        context!.Set<BillImportance>().Add(new BillImportance
+        {
+            BillId = ratedBill.Id,
+            ExpertScore = 8.5m,
+            ExpertJustification = "Высокая значимость",
+            ExpertAssessedBy = Guid.NewGuid(),
+            ExpertAssessedAt = stamp,
+            MethodologyVersion = "expert-v1",
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        });
+        await context.SaveChangesAsync();
+
+        var filtered = await service.Search(new VoteSearchQueryModel { MinExpertImportance = 8m }, CancellationToken.None);
+        var sorted = await service.Search(new VoteSearchQueryModel { Sort = "importanceDesc" }, CancellationToken.None);
+
+        filtered.Items.Should().ContainSingle().Which.Id.Should().Be(rated.Id);
+        filtered.Items.Single().ExpertScore.Should().Be(8.5m);
+        sorted.Items.First().Id.Should().Be(rated.Id);
+        sorted.Items.Skip(1).Select(x => x.Id).Should().BeEquivalentTo(new[] { unrated.Id, procedural.Id });
+        sorted.Items.Skip(1).Should().OnlyContain(x => x.ExpertScore == null);
+    }
 }

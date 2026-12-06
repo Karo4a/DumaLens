@@ -43,7 +43,7 @@ internal static class SearchTokenParser
         => ParseEnum<PercentBasis>(token);
 
     /// <summary>
-    /// Разбирает сортировку (dateDesc/dateAsc/relevance/acceptCountDesc)
+    /// Разбирает сортировку (dateDesc/dateAsc/relevance/acceptCountDesc/importanceDesc)
     /// </summary>
     internal static VoteSearchSort? ParseSort(string? token)
         => ParseEnum<VoteSearchSort>(token);

@@ -22,6 +22,11 @@ public interface IVoteReadRepository
     Task<VoteSearchPageDbModel> Search(VoteSearchSpec spec, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Возвращает краткие карточки голосований по идентификаторам сайта (для коллекций и экспорта)
+    /// </summary>
+    Task<IReadOnlyCollection<VoteSummaryDbModel>> GetSummariesBySiteIds(IReadOnlyCollection<long> siteIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Получает полную карточку голосования по идентификатору сайта (null — не найдено)
     /// </summary>
     Task<VoteDetailsDbModel?> GetDetailsBySiteId(long siteId, CancellationToken cancellationToken);

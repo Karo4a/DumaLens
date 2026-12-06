@@ -24,4 +24,9 @@ public enum VoteSearchSort
     /// По числу голосов «за», больше сначала
     /// </summary>
     AcceptCountDesc = 3,
+
+    /// <summary>
+    /// По экспертной важности законопроекта, больше сначала (голосования без оценки — в конце)
+    /// </summary>
+    ImportanceDesc = 4,
 }

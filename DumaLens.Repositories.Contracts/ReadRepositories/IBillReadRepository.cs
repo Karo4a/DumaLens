@@ -24,4 +24,9 @@ public interface IBillReadRepository
     /// Ищет законопроекты по части номера (автодополнение, не более limit записей)
     /// </summary>
     Task<IReadOnlyCollection<BillDbModel>> SearchByNumberPart(string numberPart, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Возвращает краткие карточки законопроектов по номерам (для коллекций и экспорта)
+    /// </summary>
+    Task<IReadOnlyCollection<BillSummaryDbModel>> GetSummariesByNumbers(IReadOnlyCollection<string> numbers, CancellationToken cancellationToken);
 }

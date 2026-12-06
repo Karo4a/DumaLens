@@ -73,6 +73,11 @@ public class VoteSearchItemModel
     public bool HasResults { get; set; }
 
     /// <summary>
+    /// Экспертная важность законопроекта (null — оценки нет или голосование без законопроекта)
+    /// </summary>
+    public decimal? ExpertScore { get; set; }
+
+    /// <summary>
     /// Фракционные строки голосования (по коду фракции)
     /// </summary>
     public IReadOnlyCollection<VoteFactionStatsItemModel> FactionStats { get; set; } = [];

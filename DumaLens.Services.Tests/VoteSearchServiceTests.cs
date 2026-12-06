@@ -808,4 +808,72 @@ public sealed class VoteSearchServiceTests : DumaLensContextInMemory
         item.Tags.Should().ContainSingle().Which.Slug.Should().Be("fines");
     }
 
+
+    /// <summary>
+    /// Фильтр minExpertImportance: оценка законопроекта наследуется голосованиями, голосования без
+    /// законопроекта и без оценки в выборку не попадают
+    /// </summary>
+    [Fact]
+    public async Task SearchMinExpertImportanceShouldFilterByBillScore()
+    {
+        var convocation = await seed.GetOrAddConvocation(8);
+        var bill = await seed.GetOrAddBill("1200001-8");
+        var otherBill = await seed.GetOrAddBill("1200002-8");
+        var rated = await seed.AddVote(convocation, "С оценкой", MoscowTime(2024, 5, 10, 12, 0, 3), bill: bill);
+        await seed.AddVote(convocation, "Без оценки", MoscowTime(2024, 5, 11, 12, 0, 3), bill: otherBill);
+        var procedural = await seed.AddVote(convocation, "Процедурное", MoscowTime(2024, 5, 12, 12, 0, 3));
+        var stamp = DateTimeOffset.UtcNow;
+        Context.Add(new BillImportance
+        {
+            BillId = bill.Id,
+            ExpertScore = 7.5m,
+            ExpertJustification = "Высокая социальная значимость",
+            ExpertAssessedBy = Guid.NewGuid(),
+            ExpertAssessedAt = stamp,
+            MethodologyVersion = "expert-v1",
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        });
+        await Context.SaveChangesAsync();
+
+        var result = await service.Search(new VoteSearchQueryModel { MinExpertImportance = 7m }, CancellationToken.None);
+
+        result.Items.Should().ContainSingle().Which.Id.Should().Be(rated.Id);
+        result.Items.Single().ExpertScore.Should().Be(7.5m);
+        procedural.Id.Should().NotBe(rated.Id);
+    }
+
+    /// <summary>
+    /// Сортировка importanceDesc: оценённые законопроекты выше, голосования без оценки — в конце
+    /// (PostgreSQL по умолчанию ставит NULL первыми при DESC — проверяется явный ключ)
+    /// </summary>
+    [Fact]
+    public async Task SearchImportanceSortShouldPlaceUnassessedLast()
+    {
+        var convocation = await seed.GetOrAddConvocation(8);
+        var ratedBill = await seed.GetOrAddBill("1200003-8");
+        var unratedBill = await seed.GetOrAddBill("1200004-8");
+        var rated = await seed.AddVote(convocation, "Оценённое", MoscowTime(2024, 5, 10, 12, 0, 3), bill: ratedBill);
+        var unrated = await seed.AddVote(convocation, "Без оценки", MoscowTime(2024, 5, 11, 12, 0, 3), bill: unratedBill);
+        var procedural = await seed.AddVote(convocation, "Процедурное", MoscowTime(2024, 5, 12, 12, 0, 3));
+        var stamp = DateTimeOffset.UtcNow;
+        Context.Add(new BillImportance
+        {
+            BillId = ratedBill.Id,
+            ExpertScore = 9m,
+            ExpertJustification = "Ключевой законопроект",
+            ExpertAssessedBy = Guid.NewGuid(),
+            ExpertAssessedAt = stamp,
+            MethodologyVersion = "expert-v1",
+            CreatedAt = stamp,
+            UpdatedAt = stamp,
+        });
+        await Context.SaveChangesAsync();
+
+        var result = await service.Search(new VoteSearchQueryModel { Sort = "importanceDesc" }, CancellationToken.None);
+
+        result.Items.First().Id.Should().Be(rated.Id);
+        result.Items.Skip(1).Select(x => x.Id).Should().BeEquivalentTo(new[] { unrated.Id, procedural.Id });
+        result.Items.Skip(1).Should().OnlyContain(x => x.ExpertScore == null);
+    }
 }

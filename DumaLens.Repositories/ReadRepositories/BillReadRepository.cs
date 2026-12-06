@@ -94,6 +94,10 @@ public class BillReadRepository : IBillReadRepository, IRepositoryAnchor
                 ImportedAt = x.ImportedAt,
             })
             .FirstOrDefaultAsync(cancellationToken);
+        bill.Importance = await reader.Read<BillImportance>()
+            .Where(x => x.BillId == bill.Id)
+            .ToDbModel(reader.Read<User>())
+            .FirstOrDefaultAsync(cancellationToken);
         return bill;
     }
 
@@ -109,6 +113,24 @@ public class BillReadRepository : IBillReadRepository, IRepositoryAnchor
                 Number = x.Number,
             })
             .ToReadOnlyCollectionAsync(cancellationToken);
+
+    Task<IReadOnlyCollection<BillSummaryDbModel>> IBillReadRepository.GetSummariesByNumbers(IReadOnlyCollection<string> numbers, CancellationToken cancellationToken)
+    {
+        if (numbers.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyCollection<BillSummaryDbModel>>([]);
+        }
+        var values = numbers.ToList();
+        return reader.Read<Bill>()
+            .NotDeletedAt()
+            .Where(x => values.Contains(x.Number))
+            .Select(x => new BillSummaryDbModel
+            {
+                Number = x.Number,
+                ExpertScore = reader.Read<BillImportance>().Where(i => i.BillId == x.Id).Select(i => (decimal?)i.ExpertScore).FirstOrDefault()
+            })
+            .ToReadOnlyCollectionAsync(cancellationToken);
+    }
 
     private async Task AttachFactionPositions(List<BillVoteDbModel> votes, CancellationToken cancellationToken)
     {

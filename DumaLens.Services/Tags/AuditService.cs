@@ -100,6 +100,9 @@ public class AuditService : IAuditService, IServiceAnchor
                 case TagValidationConstants.EntityTag when Guid.TryParse(item.EntityId, out var tagId):
                     tagIds.Add(tagId);
                     break;
+                case ImportanceValidationConstants.EntityBillImportance when Guid.TryParse(item.EntityId, out var importanceBillId):
+                    billIds.Add(importanceBillId);
+                    break;
             }
         }
 
@@ -132,6 +135,13 @@ public class AuditService : IAuditService, IServiceAnchor
                     tagTitles.TryGetValue(tagId, out var tagTitle);
                     item.EntityLabel = tagTitle == null ? "Тег" : $"Тег «{tagTitle}»";
                     item.EntityHref = "/tags";
+                    break;
+                case ImportanceValidationConstants.EntityBillImportance when Guid.TryParse(item.EntityId, out var importanceBillId):
+                    billNumbers.TryGetValue(importanceBillId, out var importanceBillNumber);
+                    item.EntityLabel = importanceBillNumber == null
+                        ? "Экспертная важность законопроекта"
+                        : $"Экспертная важность № {importanceBillNumber}";
+                    item.EntityHref = importanceBillNumber == null ? null : $"/bills/{Uri.EscapeDataString(importanceBillNumber)}";
                     break;
                 case TagValidationConstants.EntityRule:
                     item.EntityLabel = item.EntityId == "all" ? "Все правила" : $"Правило {Short(item.EntityId)}";

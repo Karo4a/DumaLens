@@ -76,6 +76,11 @@ public partial class VoteSearchQueryModelValidator : AbstractValidator<VoteSearc
             .When(x => x.Summary != null)
             .WithMessage("Неизвестная сводка. Допустимо: legalBranch");
 
+        RuleFor(x => x.MinExpertImportance)
+            .InclusiveBetween(ImportanceValidationConstants.ScoreMin, ImportanceValidationConstants.ScoreMax)
+            .When(x => x.MinExpertImportance.HasValue)
+            .WithMessage($"Минимальная экспертная важность должна быть в диапазоне от {ImportanceValidationConstants.ScoreMin} до {ImportanceValidationConstants.ScoreMax}");
+
         RuleFor(x => x.Stage)
             .Must(stage => SearchTokenParser.ParseStage(stage) != null)
             .When(x => x.Stage != null)
@@ -89,7 +94,7 @@ public partial class VoteSearchQueryModelValidator : AbstractValidator<VoteSearc
         RuleFor(x => x.Sort)
             .Must(sort => SearchTokenParser.ParseSort(sort) != null)
             .When(x => x.Sort != null)
-            .WithMessage((x, sort) => $"Неизвестная сортировка: «{sort}». Допустимы: dateDesc, dateAsc, relevance, acceptCountDesc");
+            .WithMessage((x, sort) => $"Неизвестная сортировка: «{sort}». Допустимы: dateDesc, dateAsc, relevance, acceptCountDesc, importanceDesc");
 
         RuleFor(x => x.Sort)
             .Must((query, sort) => SearchTokenParser.ParseSort(sort) != VoteSearchSort.Relevance || !string.IsNullOrWhiteSpace(query.Query))

@@ -26,6 +26,11 @@ public class BillCardModel
     public IReadOnlyCollection<TagModel> Tags { get; set; } = [];
 
     /// <summary>
+    /// Экспертная важность (null — оценка не поставлена)
+    /// </summary>
+    public ImportanceModel? Importance { get; set; }
+
+    /// <summary>
     /// Голосования по законопроекту в хронологическом порядке
     /// </summary>
     public IReadOnlyCollection<BillVoteModel> Votes { get; set; } = [];

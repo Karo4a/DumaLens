@@ -34,4 +34,9 @@ public class BillDetailsDbModel
     /// Форма, комитеты и примерная программа (null, если карточка не импортирована)
     /// </summary>
     public BillOfficialAttributesDbModel? OfficialAttributes { get; set; }
+
+    /// <summary>
+    /// Экспертная оценка важности (null, если оценка не поставлена)
+    /// </summary>
+    public BillImportanceDbModel? Importance { get; set; }
 }

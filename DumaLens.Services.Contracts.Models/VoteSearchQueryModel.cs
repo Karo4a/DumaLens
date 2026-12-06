@@ -84,6 +84,11 @@ public class VoteSearchQueryModel
     public string? Summary { get; set; }
 
     /// <summary>
+    /// Минимальная экспертная важность законопроекта (0–10); null — без фильтра
+    /// </summary>
+    public decimal? MinExpertImportance { get; set; }
+
+    /// <summary>
     /// Сортировка (dateDesc/dateAsc/relevance/acceptCountDesc); null — dateDesc
     /// </summary>
     public string? Sort { get; set; }

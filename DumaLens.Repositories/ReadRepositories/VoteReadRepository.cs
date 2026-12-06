@@ -123,6 +123,13 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
             var to = new DateTimeOffset(dateTo.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
             query = query.Where(x => x.VotedAt.AddMinutes(x.UtcOffsetMinutes) < to);
         }
+        var importances = reader.Read<BillImportance>();
+        if (spec.MinExpertImportance is { } minImportance)
+        {
+            // Голосования без законопроекта в фильтр не попадают: оценка ставится законопроекту
+            query = query.Where(x => x.BillId != null
+                && importances.Any(i => i.BillId == x.BillId!.Value && i.ExpertScore >= minImportance));
+        }
         var stats = reader.Read<VoteFactionStats>();
         foreach (var condition in spec.FactionConditions)
         {
@@ -151,6 +158,9 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
                 AbstainCount = x.AbstainCountTotal,
                 NoneCount = x.NoneCountTotal,
                 HasResults = x.HasResults,
+                ExpertScore = x.BillId == null
+                    ? null
+                    : importances.Where(i => i.BillId == x.BillId!.Value).Select(i => (decimal?)i.ExpertScore).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
         await AttachFactionStats(items, cancellationToken);
@@ -239,6 +249,9 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
                 AcceptPercentSite = x.AcceptPercentSite,
                 HasResults = x.HasResults,
                 Source = x.Source,
+                ExpertScore = x.BillId == null
+                    ? null
+                    : reader.Read<BillImportance>().Where(i => i.BillId == x.BillId!.Value).Select(i => (decimal?)i.ExpertScore).FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
         if (vote == null)
@@ -290,14 +303,49 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
     /// <summary>
     /// Применяет сортировку; при равенстве ключа — по идентификатору (стабильная пагинация)
     /// </summary>
-    private static IQueryable<Vote> ApplySort(IQueryable<Vote> query, VoteSearchSort sort, string? tsQueryText)
+    private IQueryable<Vote> ApplySort(IQueryable<Vote> query, VoteSearchSort sort, string? tsQueryText)
         => sort switch
         {
             VoteSearchSort.DateAsc => query.OrderBy(x => x.VotedAt).ThenBy(x => x.Id),
             VoteSearchSort.Relevance when tsQueryText != null => query.OrderByDescending(x => EF.Property<NpgsqlTsVector>(x, "TitleSearch").Rank(EF.Functions.ToTsQuery(TextSearchConfig, tsQueryText))).ThenBy(x => x.Id),
             VoteSearchSort.AcceptCountDesc => query.OrderByDescending(x => x.AcceptCountTotal).ThenBy(x => x.Id),
+            // PostgreSQL сортирует DESC с NULL первыми: явный ключ «есть оценка» ставит
+            // голосования без важности в конец (05-architecture.md §3.4)
+            VoteSearchSort.ImportanceDesc => query
+                .OrderBy(x => x.BillId != null && reader.Read<BillImportance>().Any(i => i.BillId == x.BillId!.Value) ? 0 : 1)
+                .ThenByDescending(x => x.BillId == null
+                    ? null
+                    : reader.Read<BillImportance>().Where(i => i.BillId == x.BillId!.Value).Select(i => (decimal?)i.ExpertScore).FirstOrDefault())
+                .ThenByDescending(x => x.VotedAt)
+                .ThenBy(x => x.Id),
             _ => query.OrderByDescending(x => x.VotedAt).ThenBy(x => x.Id),
         };
+
+    Task<IReadOnlyCollection<VoteSummaryDbModel>> IVoteReadRepository.GetSummariesBySiteIds(IReadOnlyCollection<long> siteIds, CancellationToken cancellationToken)
+    {
+        if (siteIds.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyCollection<VoteSummaryDbModel>>([]);
+        }
+        var values = siteIds.ToList();
+        return reader.Read<Vote>()
+            .NotDeletedAt()
+            .Where(x => values.Contains(x.SiteId))
+            .Select(x => new VoteSummaryDbModel
+            {
+                SiteId = x.SiteId,
+                Title = x.Title,
+                VotedAt = x.VotedAt,
+                UtcOffsetMinutes = x.UtcOffsetMinutes,
+                BillNumber = x.Bill != null ? x.Bill.Number : null,
+                Stage = x.Stage,
+                Outcome = x.Outcome,
+                ExpertScore = x.BillId == null
+                    ? null
+                    : reader.Read<BillImportance>().Where(i => i.BillId == x.BillId!.Value).Select(i => (decimal?)i.ExpertScore).FirstOrDefault(),
+            })
+            .ToReadOnlyCollectionAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Догружает фракционные строки страницы отдельным запросом по идентификаторам (проекции вместо Include)
