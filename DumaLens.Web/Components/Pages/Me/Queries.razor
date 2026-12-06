@@ -117,8 +117,8 @@
     private Guid? editingId;
     private SavedQueryApiModel? pendingDelete;
     private string? error;
-        private string? message;
-        private readonly Dictionary<string, string> queryErrors = new(StringComparer.OrdinalIgnoreCase);
+    private string? message;
+    private readonly Dictionary<string, string> queryErrors = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<string, string> branchTitles = new Dictionary<string, string>();
     private IReadOnlyDictionary<int, string> blockTitles = new Dictionary<int, string>();
     private IReadOnlyDictionary<string, string> tagTitles = new Dictionary<string, string>();
@@ -228,11 +228,11 @@
     }
 
     private async Task SaveAsync()
-        {
-            error = null;
-            message = null;
-            queryErrors.Clear();
-            try
+    {
+        error = null;
+        message = null;
+        queryErrors.Clear();
+        try
         {
             if (editingId is { } id)
             {

@@ -228,7 +228,7 @@ internal class Program
                 Console.WriteLine(dryRun
                     ? "Режим замера: изменения не записываются"
                     : "Режим применения: строки обновляются в базе");
-                Console.WriteLine($"Строк без кода: {summary.Scanned:N0}; код определён по названию: {summary.Resolved:N0}; осталось текстовых: {summary.Unresolved:N0}; время {summary.Elapsed.TotalSeconds:F1} с");
+                Console.WriteLine($"Строк без кода: {summary.Scanned:N0}; код определён по названию: {summary.Resolved:N0}; осталось текстовых: {summary.Unresolved:N0}; схлопнуто дублей: {summary.Duplicates:N0}; время {summary.Elapsed.TotalSeconds:F1} с");
                 invocationContext.ExitCode = 0;
             }
             catch (OperationCanceledException)

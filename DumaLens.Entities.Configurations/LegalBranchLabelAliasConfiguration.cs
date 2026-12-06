@@ -10,7 +10,7 @@ namespace DumaLens.Entities.Configurations;
 /// </summary>
 /// <remarks>
 /// Ключ — сама текстовая метка: одинаковых меток у разных рубрик быть не может, а хранить
-/// нормализованную копию незачем — сравнение в резолвере идёт по нормализованному виду обеих сторон.
+/// нормализованную копию незачем — сравнение при разрешении метки идёт по нормализованному виду обеих сторон.
 /// Ссылка на рубрику справочника обязательна: метка без кода классификатора не имеет смысла.
 /// </remarks>
 public class LegalBranchLabelAliasConfiguration : IEntityTypeConfiguration<LegalBranchLabelAlias>, IEntityConfiguration

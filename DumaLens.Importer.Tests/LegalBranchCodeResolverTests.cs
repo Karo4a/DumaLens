@@ -1,4 +1,4 @@
-using DumaLens.Entities;
+﻿using DumaLens.Entities;
 using DumaLens.Importer.Sozd;
 using DumaLens.Parsing.Contracts.Models;
 using FluentAssertions;

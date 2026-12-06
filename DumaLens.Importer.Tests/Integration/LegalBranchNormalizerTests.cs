@@ -1,4 +1,4 @@
-using DumaLens.Entities;
+﻿using DumaLens.Entities;
 using DumaLens.Importer.Sozd;
 using DumaLens.Importer.Tests.Infrastructure;
 using FluentAssertions;
@@ -74,6 +74,45 @@ public sealed class LegalBranchNormalizerTests
             row.Code.Should().Be("170.000.000");
             row.TopCode.Should().Be("170");
             row.RawLabel.Should().Be("Уголовное законодательство", "текстовая метка карточки сохраняется");
+        }
+        finally
+        {
+            await database.DisposeAsync();
+        }
+    }
+
+    [SkippableFact]
+    public async Task Normalize_KeepsOneRowWhenTwoLabelsResolveToSameCode()
+    {
+        var database = new DatabaseFixture();
+        await database.InitializeAsync();
+        Skip.If(database.SkipReason != null, database.SkipReason);
+        try
+        {
+            // «Гражданское законодательство» ведёт в 030.000.000 по таблице соответствий,
+            // «Гражданское право» — в тот же код по названию раздела: две активные строки
+            // с одним кодом не пропустит уникальный индекс (BillId, Code)
+            await SeedBranches(database, "Гражданское законодательство", "Гражданское право");
+            await using var provider = ImporterHost.BuildServiceProvider(database.ConnectionString, logFilePath: null);
+            await using var scope = provider.CreateAsyncScope();
+            var normalizer = scope.ServiceProvider.GetRequiredService<LegalBranchNormalizer>();
+
+            var applied = await normalizer.Run(dryRun: false, CancellationToken.None);
+
+            applied.Resolved.Should().Be(2, "обе метки определяются по справочнику");
+            applied.Duplicates.Should().Be(1);
+            var rows = await ReadBranches(database);
+            rows.Count(x => x.Code == "030.000.000").Should().Be(1, "код остаётся у одной строки");
+            var kept = rows.Single(x => x.Code != null);
+            kept.DeletedAt.Should().BeNull();
+            var removed = rows.Single(x => x.Code == null);
+            removed.DeletedAt.Should().NotBeNull("вторая строка помечается удалённой, чтобы не упасть на индексе");
+            removed.RawLabel.Should().NotBe(kept.RawLabel);
+
+            // Повторный прогон: активных строк без кода не осталось
+            var second = await normalizer.Run(dryRun: false, CancellationToken.None);
+            second.Scanned.Should().Be(0);
+            second.Duplicates.Should().Be(0);
         }
         finally
         {

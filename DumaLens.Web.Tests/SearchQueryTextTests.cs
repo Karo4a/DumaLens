@@ -1,4 +1,4 @@
-using DumaLens.Web.Components.Shared;
+﻿using DumaLens.Web.Components.Shared;
 using FluentAssertions;
 using Xunit;
 

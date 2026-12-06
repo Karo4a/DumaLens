@@ -1,4 +1,4 @@
-using DumaLens.Api.Client;
+﻿using DumaLens.Api.Client;
 using System.Globalization;
 using System.Text.Json;
 

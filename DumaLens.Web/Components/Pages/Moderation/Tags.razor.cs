@@ -217,7 +217,7 @@ public partial class Tags : ComponentBase, IDisposable
     private async Task CreateAsync()
     {
         createErrors.Clear();
-        await ExecuteAsync(
+        if (await ExecuteAsync(
             () => TagsClient.CreateAsync(new CreateTagRequestApiModel
             {
                 Slug = createSlug.Trim(),
@@ -227,8 +227,7 @@ public partial class Tags : ComponentBase, IDisposable
                 IsExperimental = createExperimental,
             }),
             $"Тег «{createTitle.Trim()}» создан",
-            createErrors);
-        if (error == null)
+            createErrors))
         {
             createSlug = string.Empty;
             createTitle = string.Empty;
@@ -245,13 +244,14 @@ public partial class Tags : ComponentBase, IDisposable
         }
 
         await ExecuteAsync(
-                    () => TagsClient.UpdateAsync(selected.Id, new UpdateTagRequestApiModel
-                    {
-                        Title = editTitle.Trim(),
-                        Description = string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),
-                    }),
-                    "Тег сохранён",
-                    editErrors);
+            () => TagsClient.UpdateAsync(selected.Id, new UpdateTagRequestApiModel
+            {
+                Title = editTitle.Trim(),
+                Description = string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),
+            }),
+            "Тег сохранён",
+            editErrors,
+            modal: true);
     }
 
     private void BeginMerge()
@@ -309,14 +309,14 @@ public partial class Tags : ComponentBase, IDisposable
             return;
         }
 
-        await ExecuteAsync(
+        if (await ExecuteAsync(
             () => TagsClient.MergeAsync(selected.Id, new MergeTagRequestApiModel
             {
                 TargetId = targetId,
                 Reason = mergeReason.Trim(),
             }),
-            "Теги объединены: привязки скопированы, старый тег в статусе merged");
-        if (error == null)
+            "Теги объединены: привязки скопированы, старый тег в статусе merged",
+            modal: true))
         {
             await CloseSelected();
         }
@@ -329,13 +329,13 @@ public partial class Tags : ComponentBase, IDisposable
             return;
         }
 
-        await ExecuteAsync(
+        if (await ExecuteAsync(
             () => TagsClient.ArchiveAsync(selected.Id, new ArchiveTagRequestApiModel
             {
                 Reason = archiveReason.Trim(),
             }),
-            "Тег архивирован: привязки остались в истории");
-        if (error == null)
+            "Тег архивирован: привязки остались в истории",
+            modal: true))
         {
             await CloseSelected();
         }
@@ -348,13 +348,13 @@ public partial class Tags : ComponentBase, IDisposable
             return;
         }
 
-        await ExecuteAsync(
+        if (await ExecuteAsync(
             () => TagsClient.RestoreAsync(selected.Id, new RestoreTagRequestApiModel
             {
                 Reason = restoreReason.Trim(),
             }),
-            "Тег восстановлен: статус active, привязки и правила действуют");
-        if (error == null)
+            "Тег восстановлен: статус active, привязки и правила действуют",
+            modal: true))
         {
             await CloseSelected();
         }
@@ -380,10 +380,14 @@ public partial class Tags : ComponentBase, IDisposable
         }
     }
 
-    private async Task ExecuteAsync(Func<Task> action, string successMessage, IDictionary<string, string>? fieldErrors = null)
+    private async Task<bool> ExecuteAsync(Func<Task> action, string successMessage, IDictionary<string, string>? fieldErrors = null, bool modal = false)
     {
         busy = true;
         error = null;
+        if (modal)
+        {
+            modalError = null;
+        }
         success = null;
         if (fieldErrors != null)
         {
@@ -394,24 +398,48 @@ public partial class Tags : ComponentBase, IDisposable
             await action();
             success = successMessage;
             await LoadAsync();
+            return true;
         }
         catch (ApiException exception)
         {
-            error = fieldErrors != null
-                ? ApiErrorText.ApplyValidationErrors(exception, fieldErrors)
-                : ApiErrorText.Describe(exception);
+            Fail(fieldErrors == null
+                ? ApiErrorText.Describe(exception)
+                : ApiErrorText.ApplyValidationErrors(exception, fieldErrors), modal);
+            return false;
         }
         catch (HttpRequestException)
         {
-            error = "Api недоступен";
+            Fail("Api недоступен", modal);
+            return false;
         }
         catch (TaskCanceledException)
         {
-            error = "Запрос отменён";
+            Fail("Запрос отменён", modal);
+            return false;
         }
         finally
         {
             busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Показывает ошибку в модалке (она перекрывает баннер страницы) или в баннере страницы
+    /// </summary>
+    private void Fail(string? message, bool modal)
+    {
+        if (message == null)
+        {
+            return;
+        }
+
+        if (modal)
+        {
+            modalError = message;
+        }
+        else
+        {
+            error = message;
         }
     }
 

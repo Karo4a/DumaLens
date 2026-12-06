@@ -31,7 +31,7 @@ namespace DumaLens.Context.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
-            // Справочник рубрик заливается upsert-ом: в существующих базах строки уже созданы импортом
+            // Справочник рубрик заполняется вставкой с обновлением: в существующих базах строки уже созданы импортом
             // (SozdImporter.AddClassifierCodes), и обычный InsertData упал бы на первичном ключе.
             migrationBuilder.Sql(
                 """

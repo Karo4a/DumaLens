@@ -1,4 +1,4 @@
-using DumaLens.Api.Client;
+﻿using DumaLens.Api.Client;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
 using System.Globalization;
@@ -16,7 +16,7 @@ public static class SearchQueryText
     /// <summary>
     /// Описание условий запроса; строка без фильтров даёт «все голосования без фильтров»
     /// </summary>
-    /// <param name="queryString">Каноническая строка запроса (URL страницы поиска или только query-строка)</param>
+    /// <param name="queryString">Каноническая строка запроса (URL страницы поиска или только строка параметров)</param>
     /// <param name="legalBranchTitles">Подписи отраслей законодательства по коду</param>
     /// <param name="thematicBlockTitles">Названия тематических блоков по идентификатору</param>
     /// <param name="tagTitles">Названия редакционных тегов по slug</param>

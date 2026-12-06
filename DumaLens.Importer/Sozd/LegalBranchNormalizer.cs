@@ -14,6 +14,9 @@ namespace DumaLens.Importer.Sozd;
 /// определяется по дословному совпадению названия. Команда идемпотентна — строки с кодом не меняются,
 /// повторный запуск даёт ноль изменений. Время импорта строки (<c>ImportedAt</c>) не трогается:
 /// это не новый импорт из СОЗД, а восстановление признака по справочнику.
+/// Если две метки одного законопроекта ведут в один код, код получает первая строка, вторая помечается
+/// удалённой: уникальный индекс <c>(BillId, Code)</c> не допускает двух активных строк с одним кодом,
+/// и повторный разбор карточки импортёром поступил бы так же.
 /// </remarks>
 public sealed class LegalBranchNormalizer
 {
@@ -49,9 +52,27 @@ public sealed class LegalBranchNormalizer
             .Where(x => x.Code == null)
             .ToListAsync(cancellationToken);
 
+        if (rows.Count == 0)
+        {
+            stopwatch.Stop();
+            return new LegalBranchNormalizeSummary(0, 0, 0, 0, dryRun, stopwatch.Elapsed);
+        }
+
+        // Коды, уже занятые активными строками этих законопроектов: вторая строка с тем же кодом
+        // упала бы на уникальном индексе (BillId, Code)
+        var billIds = rows.Select(x => x.BillId).Distinct().ToList();
+        var takenCodes = (await reader.Read<BillLegalBranch>()
+                .NotDeletedAt()
+                .Where(x => x.Code != null && billIds.Contains(x.BillId))
+                .Select(x => new { x.BillId, x.Code })
+                .ToListAsync(cancellationToken))
+            .Select(x => (x.BillId, x.Code!))
+            .ToHashSet();
+
         var resolved = 0;
-        var updated = 0;
-        foreach (var row in rows)
+        var duplicates = 0;
+        var changed = 0;
+        foreach (var row in rows.OrderBy(x => x.BillId).ThenBy(x => x.CreatedAt).ThenBy(x => x.Id))
         {
             if (!LegalBranchCodeResolver.TryResolve(row.RawLabel, index, out var code))
             {
@@ -59,28 +80,48 @@ public sealed class LegalBranchNormalizer
             }
 
             resolved++;
+            var duplicate = !takenCodes.Add((row.BillId, code));
+            if (duplicate)
+            {
+                duplicates++;
+            }
+
             if (dryRun)
             {
                 continue;
             }
 
-            row.Code = code;
-            row.TopCode = code[..3];
-            branchWriter.Edit(row);
-            updated++;
-            if (updated % BatchSize == 0)
+            if (duplicate)
+            {
+                branchWriter.Delete(row);
+            }
+            else
+            {
+                row.Code = code;
+                row.TopCode = code[..3];
+                branchWriter.Edit(row);
+            }
+
+            changed++;
+            if (changed % BatchSize == 0)
             {
                 await unitOfWork.SaveChangesAsync(cancellationToken);
             }
         }
 
-        if (!dryRun && updated % BatchSize != 0)
+        if (!dryRun && changed % BatchSize != 0)
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         stopwatch.Stop();
-        return new LegalBranchNormalizeSummary(rows.Count, resolved, rows.Count - resolved, dryRun, stopwatch.Elapsed);
+        return new LegalBranchNormalizeSummary(
+            rows.Count,
+            resolved,
+            rows.Count - resolved,
+            duplicates,
+            dryRun,
+            stopwatch.Elapsed);
     }
 }
 
@@ -90,6 +131,7 @@ public sealed class LegalBranchNormalizer
 /// <param name="Scanned">Активных строк отрасли без кода</param>
 /// <param name="Resolved">Строк, где код определён по названию раздела</param>
 /// <param name="Unresolved">Строк, оставшихся текстовыми (метка не совпала с разделом)</param>
+/// <param name="Duplicates">Строк, помеченных удалёнными: метка ведёт в код, уже занятый другой строкой законопроекта</param>
 /// <param name="DryRun">Признак прогона без записи</param>
 /// <param name="Elapsed">Затраченное время</param>
-public sealed record LegalBranchNormalizeSummary(int Scanned, int Resolved, int Unresolved, bool DryRun, TimeSpan Elapsed);
+public sealed record LegalBranchNormalizeSummary(int Scanned, int Resolved, int Unresolved, int Duplicates, bool DryRun, TimeSpan Elapsed);
