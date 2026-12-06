@@ -105,6 +105,55 @@ namespace DumaLens.Context.Migrations
                     b.ToTable("Bills", (string)null);
                 });
 
+            modelBuilder.Entity("DumaLens.Entities.BillImportance", b =>
+                {
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpertAssessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ExpertAssessedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExpertJustification")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal>("ExpertScore")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<decimal?>("FinalScore")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)");
+
+                    b.Property<string>("MethodologyVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal?>("PublicScore")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("VotesCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BillId");
+
+                    b.HasIndex(new[] { "ExpertScore" }, "IX_BillImportance_ExpertScore");
+
+                    b.ToTable("BillImportances", (string)null);
+                });
+
             modelBuilder.Entity("DumaLens.Entities.BillLegalBranch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -469,6 +518,68 @@ namespace DumaLens.Context.Migrations
                             Source = "Указ Президента РФ от 15.03.2000 № 511",
                             Version = "ред. 2005"
                         });
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.Collection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "OwnerId", "Name" }, "AK_Collection_OwnerId_Name")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.HasIndex(new[] { "OwnerId" }, "IX_Collection_OwnerId");
+
+                    b.ToTable("Collections", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.CollectionItem", b =>
+                {
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ItemType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("ItemKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CollectionId", "ItemType", "ItemKey");
+
+                    b.ToTable("CollectionItems", (string)null);
                 });
 
             modelBuilder.Entity("DumaLens.Entities.Convocation", b =>
@@ -1884,6 +1995,45 @@ namespace DumaLens.Context.Migrations
                         .HasFilter("\"RevokedAt\" IS NULL");
 
                     b.ToTable("RefreshTokens", (string)null);
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.SavedQuery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("QueryString")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "OwnerId", "Name" }, "AK_SavedQuery_OwnerId_Name")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.HasIndex(new[] { "OwnerId" }, "IX_SavedQuery_OwnerId");
+
+                    b.ToTable("SavedQueries", (string)null);
                 });
 
             modelBuilder.Entity("DumaLens.Entities.Tag", b =>
@@ -3463,6 +3613,17 @@ namespace DumaLens.Context.Migrations
                     b.ToTable("VoteTags", (string)null);
                 });
 
+            modelBuilder.Entity("DumaLens.Entities.BillImportance", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Bill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bill");
+                });
+
             modelBuilder.Entity("DumaLens.Entities.BillLegalBranch", b =>
                 {
                     b.HasOne("DumaLens.Entities.Bill", "Bill")
@@ -3513,6 +3674,28 @@ namespace DumaLens.Context.Migrations
                         .IsRequired();
 
                     b.Navigation("Bill");
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.Collection", b =>
+                {
+                    b.HasOne("DumaLens.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.CollectionItem", b =>
+                {
+                    b.HasOne("DumaLens.Entities.Collection", "Collection")
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Collection");
                 });
 
             modelBuilder.Entity("DumaLens.Entities.DeputyFactionMembership", b =>
@@ -3589,6 +3772,17 @@ namespace DumaLens.Context.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DumaLens.Entities.SavedQuery", b =>
+                {
+                    b.HasOne("DumaLens.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("DumaLens.Entities.TagRule", b =>
