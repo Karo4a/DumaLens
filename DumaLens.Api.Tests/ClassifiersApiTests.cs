@@ -33,11 +33,17 @@ public class ClassifiersApiTests
 
         // Assert
         var sections = root.GetProperty("legalBranches").EnumerateArray().ToList();
-        sections.Should().HaveCount(20);
+        sections.Should().HaveCount(1169, "справочник отдаётся полным перечнем рубрик классификатора № 511");
         sections[0].GetProperty("code").GetString().Should().Be("010.000.000");
         sections.Should().Contain(x => x.GetProperty("code").GetString() == "030.000.000"
             && x.GetProperty("title").GetString() == "Гражданское право");
-        sections.Should().OnlyContain(x => x.GetProperty("level").GetInt32() == 1);
+        sections.Should().Contain(x => x.GetProperty("code").GetString() == "210.000.000",
+            "раздел 210 добавлен изменениями 2002 года");
+        var levels = sections.Select(x => x.GetProperty("level").GetInt32()).ToList();
+        levels.Should().OnlyContain(level => level >= 1 && level <= 3);
+        var leaf = sections.Single(x => x.GetProperty("code").GetString() == "010.010.010");
+        leaf.GetProperty("level").GetInt32().Should().Be(3);
+        leaf.GetProperty("parentCode").GetString().Should().Be("010.010.000");
         sections[0].TryGetProperty("parentCode", out var parent).Should().BeTrue();
         parent.ValueKind.Should().Be(JsonValueKind.Null);
         var topics = root.GetProperty("thematicBlocks").EnumerateArray().ToList();

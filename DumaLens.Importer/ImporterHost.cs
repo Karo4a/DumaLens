@@ -81,6 +81,7 @@ public static class ImporterHost
         services.AddScoped<VoteCrawler>();
         services.AddScoped<StatsRecalculator>();
         services.AddScoped<TitleRenormalizer>();
+        services.AddScoped<LegalBranchNormalizer>();
         return services.BuildServiceProvider();
     }
 

@@ -205,6 +205,44 @@ internal class Program
         });
         root.AddCommand(normalizeTitlesCommand);
 
+        var branchDryRunOption = new Option<bool>("--dry-run", "Только посчитать совпадения, не записывая код в базу");
+        var normalizeBranchesCommand = new Command("normalize-branches", "Заполнить код отрасли у строк, где в карточке СОЗД был только текст: код раздела определяется по названию (идемпотентно)");
+        normalizeBranchesCommand.AddOption(branchDryRunOption);
+        normalizeBranchesCommand.SetHandler(async invocationContext =>
+        {
+            var cancellationToken = invocationContext.GetCancellationToken();
+            var dryRun = invocationContext.ParseResult.GetValueForOption(branchDryRunOption);
+            var connection = invocationContext.ParseResult.GetValueForOption(connectionOption);
+
+            try
+            {
+                var connectionString = ImporterHost.ResolveConnectionString(connection);
+                await using var provider = ImporterHost.BuildServiceProvider(connectionString, logFilePath: null);
+                await using var scope = provider.CreateAsyncScope();
+                var context = scope.ServiceProvider.GetRequiredService<DumaLensContext>();
+                // Таблица отрасли большая: миграции и пакетные обновления идут дольше 30 с по умолчанию
+                context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+                await context.Database.MigrateAsync(cancellationToken);
+                var normalizer = scope.ServiceProvider.GetRequiredService<LegalBranchNormalizer>();
+                var summary = await normalizer.Run(dryRun, cancellationToken);
+                Console.WriteLine(dryRun
+                    ? "Режим замера: изменения не записываются"
+                    : "Режим применения: строки обновляются в базе");
+                Console.WriteLine($"Строк без кода: {summary.Scanned:N0}; код определён по названию: {summary.Resolved:N0}; осталось текстовых: {summary.Unresolved:N0}; время {summary.Elapsed.TotalSeconds:F1} с");
+                invocationContext.ExitCode = 0;
+            }
+            catch (OperationCanceledException)
+            {
+                invocationContext.ExitCode = 1;
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"normalize-branches: {exception}");
+                invocationContext.ExitCode = 1;
+            }
+        });
+        root.AddCommand(normalizeBranchesCommand);
+
         var restoreSchemaCommand = new Command("restore-schema", "Довосстановление схемы потоковых таблиц (индексы, FK, триггеры) после аварийного завершения bulk-импорта — без повторного импорта данных");
         restoreSchemaCommand.SetHandler(async invocationContext =>
         {
@@ -410,7 +448,7 @@ internal class Program
                     AllowDisallowedRobots = allowDisallowedRobots,
                 };
                 var summary = await importer.Import(options, cancellationToken);
-                Console.WriteLine($"Импорт официальных признаков завершён: обработано {summary.Processed}, импортировано {summary.Imported}, пропущено {summary.Skipped}, ошибок {summary.Failed}; строк отрасли {summary.Branches}, тематических блоков {summary.ThematicBlocks}, наборов атрибутов {summary.AttributeSets}; длительность {summary.Elapsed:hh\\:mm\\:ss}.");
+                Console.WriteLine($"Импорт официальных признаков завершён: обработано {summary.Processed}, импортировано {summary.Imported}, пропущено {summary.Skipped}, ошибок {summary.Failed}; строк отрасли {summary.Branches}, тематических блоков {summary.ThematicBlocks}, наборов атрибутов {summary.AttributeSets}; код отрасли определён по названию {summary.ResolvedBranches}; длительность {summary.Elapsed:hh\\:mm\\:ss}.");
                 invocationContext.ExitCode = summary.Failed == 0 ? 0 : 1;
             }
             catch (OperationCanceledException)

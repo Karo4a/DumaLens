@@ -23,7 +23,8 @@ namespace DumaLens.Importer.Sozd;
 /// (<see cref="ISozdBillParser"/>) и синхронизирует официальный слой: отрасли законодательства,
 /// тематический блок, форму, комитеты и примерную программу. Повторный импорт обновляет строки
 /// официальных признаков по законопроекту на месте (строка ищется по коду, затем по сырой метке),
-/// а исчезнувшие помечает <c>DeletedAt</c>,
+/// а исчезнувшие помечает <c>DeletedAt</c>, строки без кода в карточке получают код раздела
+/// по совпадению названия (<see cref="LegalBranchCodeResolver"/>),
 /// поэтому счётчики активных строк не растут (идемпотентность); <c>--resume</c> пропускает уже
 /// импортированные карточки. Данные голосований не затрагиваются, карантин не используется:
 /// недоступная карточка считается неудачей прогона и остаётся в журнале.
@@ -45,6 +46,7 @@ public sealed class SozdImporter
     private readonly ImportLog log;
     private readonly IDateTimeProvider dateTimeProvider;
     private readonly Dictionary<string, ClassifierCode> classifierCodes = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, string> sectionCodesByName = new Dictionary<string, string>();
 
     /// <summary>
     /// Конструктор
@@ -259,9 +261,13 @@ public sealed class SozdImporter
     private async Task SaveAsync(Guid billId, ParsedBillCard card, SozdSummary summary, CancellationToken cancellationToken)
     {
         var now = dateTimeProvider.UtcNow();
-        var createdCodes = AddClassifierCodes(card.LegalBranches, now);
+        // Старые карточки отдают отрасль только текстом: код раздела определяется по официальному
+        // названию, иначе строка остаётся текстовой — угадывать код нельзя (Docs/06, риск старых карточек)
+        var branches = LegalBranchCodeResolver.Apply(card.LegalBranches, sectionCodesByName, out var resolved);
+        summary.ResolvedBranches += resolved;
+        var createdCodes = AddClassifierCodes(branches, now);
 
-        await SyncBranches(billId, card.LegalBranches, now, summary, cancellationToken);
+        await SyncBranches(billId, branches, now, summary, cancellationToken);
         await SyncThematicBlock(billId, card.ThematicBlockName, now, summary, cancellationToken);
         await SyncAttributes(billId, card, now, cancellationToken);
         summary.AttributeSets++;
@@ -483,6 +489,11 @@ public sealed class SozdImporter
         {
             classifierCodes[code.Code] = code;
         }
+        // Соответствия старых меток читаются один раз: справочник меняется только миграцией и импортом
+        var aliases = await reader.Read<LegalBranchLabelAlias>().ToListAsync(cancellationToken);
+        // Индекс названий разделов верхнего уровня строится до обхода карточек: новые коды из карточек
+        // в него не попадают и не влияют на уже принятые решения
+        sectionCodesByName = LegalBranchCodeResolver.BuildIndex(codes, aliases);
     }
 
     /// <summary>

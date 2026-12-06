@@ -13,8 +13,8 @@ namespace DumaLens.Importer.Tests.Integration;
 /// </summary>
 /// <remarks>
 /// Фикстуры — фрагменты реальных страниц sozd.duma.gov.ru (строки паспортной таблицы сохранены как получены):
-/// многоотраслевая карточка 953580-7, отрасль без кода 111764-4, неполный путь и комитет с запятой 1332591-8,
-/// две отрасли без тематического блока 732740-6.
+/// многоотраслевая карточка 953580-7, отрасль без кода 111764-4 (код определяется по названию раздела),
+/// неполный путь и комитет с запятой 1332591-8, две отрасли без тематического блока 732740-6.
 /// </remarks>
 public sealed class SozdImporterTests
 {
@@ -39,6 +39,7 @@ public sealed class SozdImporterTests
             first.Imported.Should().Be(4);
             first.Failed.Should().Be(0);
             first.Branches.Should().Be(16, "12 + 1 + 1 + 2 значений отрасли");
+            first.ResolvedBranches.Should().Be(1, "у 111764-4 отрасль без кода, название совпадает с разделом");
             first.ThematicBlocks.Should().Be(3, "у карточки 732740-6 тематического блока нет");
             first.AttributeSets.Should().Be(4);
 
@@ -46,9 +47,9 @@ public sealed class SozdImporterTests
             {
                 var branches = await context.Set<BillLegalBranch>().AsNoTracking().ToListAsync();
                 branches.Should().HaveCount(16);
-                var textOnly = branches.Single(x => x.RawLabel == "Конституционный строй");
-                textOnly.Code.Should().BeNull("код не подставляется догадкой");
-                textOnly.TopCode.Should().BeNull();
+                var resolvedByLabel = branches.Single(x => x.RawLabel == "Конституционный строй");
+                resolvedByLabel.Code.Should().Be("010.000.000", "код раздела определяется по официальному названию");
+                resolvedByLabel.TopCode.Should().Be("010");
                 branches.Single(x => x.Code == "060.010.070").TopCode.Should().Be("060");
 
                 var blocks = await context.Set<BillThematicBlock>().AsNoTracking().ToListAsync();
@@ -88,6 +89,71 @@ public sealed class SozdImporterTests
             site.Requests.Count.Should().Be(requestsAfterFirstRun + 6,
                 "второй прогон скачал robots.txt и четыре карточки, третий — только robots.txt");
             await AssertCounts(database, branches: 16, blocks: 3, attributes: 4);
+        }
+        finally
+        {
+            await database.DisposeAsync();
+        }
+    }
+
+    [SkippableFact]
+    public async Task Import_UnknownTextLabel_KeepsCodeNull()
+    {
+        var database = new DatabaseFixture();
+        await database.InitializeAsync();
+        Skip.If(database.SkipReason != null, database.SkipReason);
+        await using var site = new LocalSiteFixture();
+        try
+        {
+            string[] numbers = ["111764-4"];
+            await SeedBills(database, numbers);
+            var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "sozd", "sozd_111764-4.html");
+            var unknownLabel = File.ReadAllText(path).Replace(
+                "Конституционный строй", "Законодательство о торговле", StringComparison.Ordinal);
+            site.AddRoute("/bill/111764-4", unknownLabel);
+            await site.StartAsync();
+
+            var summary = await RunImport(database.ConnectionString, site.BaseUrl, resume: false, numbers: numbers);
+
+            summary.Imported.Should().Be(1);
+            summary.ResolvedBranches.Should().Be(0, "старое название не совпадает с разделом — код не угадывается");
+            await using var context = database.CreateContext();
+            var branch = await context.Set<BillLegalBranch>().AsNoTracking().SingleAsync();
+            branch.Code.Should().BeNull();
+            branch.TopCode.Should().BeNull();
+            branch.RawLabel.Should().Be("Законодательство о торговле");
+        }
+        finally
+        {
+            await database.DisposeAsync();
+        }
+    }
+
+    [SkippableFact]
+    public async Task Import_LegacyLabel_ResolvesCodeFromSchemaTable()
+    {
+        var database = new DatabaseFixture();
+        await database.InitializeAsync();
+        Skip.If(database.SkipReason != null, database.SkipReason);
+        await using var site = new LocalSiteFixture();
+        try
+        {
+            string[] numbers = ["111764-4"];
+            await SeedBills(database, numbers);
+            var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "sozd", "sozd_111764-4.html");
+            var legacyLabel = File.ReadAllText(path).Replace(
+                "Конституционный строй", "Законодательство о промышленности", StringComparison.Ordinal);
+            site.AddRoute("/bill/111764-4", legacyLabel);
+            await site.StartAsync();
+
+            var summary = await RunImport(database.ConnectionString, site.BaseUrl, resume: false, numbers: numbers);
+
+            summary.ResolvedBranches.Should().Be(1, "метка Общеправового классификатора закрывается таблицей соответствия");
+            await using var context = database.CreateContext();
+            var branch = await context.Set<BillLegalBranch>().AsNoTracking().SingleAsync();
+            branch.Code.Should().Be("090.010.000");
+            branch.TopCode.Should().Be("090");
+            branch.RawLabel.Should().Be("Законодательство о промышленности", "текст карточки сохраняется");
         }
         finally
         {

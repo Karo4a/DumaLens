@@ -31,6 +31,11 @@ public sealed class SozdSummary
     public int Branches { get; set; }
 
     /// <summary>
+    /// Число строк отрасли, которым код раздела определён по названию (в карточке его не было)
+    /// </summary>
+    public int ResolvedBranches { get; set; }
+
+    /// <summary>
     /// Число сохранённых тематических блоков
     /// </summary>
     public int ThematicBlocks { get; set; }
