@@ -1,32 +1,35 @@
 ﻿@inject IMeClient Me
+@inject IJSRuntime JS
 @inject NavigationManager Nav
 
 <AuthorizeView>
     <Authorized>
-        <details class="collection-add">
-            <summary class="chip collection-add-toggle" @onclick="LoadAsync">В коллекцию</summary>
-            <div class="collection-add-menu">
-                @if (loading)
-                {
-                    <span class="hint">Загрузка…</span>
-                }
-                else if (collections.Count == 0)
-                {
-                    <a class="collection-add-item" href="/me/collections">Создать коллекцию</a>
-                }
-                else
-                {
-                    @foreach (var collection in collections)
+        <span class="collection-add-wrap">
+            <details class="collection-add">
+                <summary class="chip collection-add-toggle" @onclick="OnToggleAsync">В коллекцию</summary>
+                <div class="collection-add-menu">
+                    @if (loading)
                     {
-                        <button type="button" class="collection-add-item" @onclick="() => AddAsync(collection.Id)">@collection.Name</button>
+                        <span class="hint">Загрузка…</span>
                     }
-                }
-                @if (!string.IsNullOrEmpty(message))
-                {
-                    <span class="collection-add-message">@message</span>
-                }
-            </div>
-        </details>
+                    else if (collections.Count == 0)
+                    {
+                        <button type="button" class="collection-add-item" @onclick="GoToCollections">Создать коллекцию</button>
+                    }
+                    else
+                    {
+                        @foreach (var collection in collections)
+                        {
+                            <button type="button" class="collection-add-item" @onclick="() => AddAsync(collection.Id)">@collection.Name</button>
+                        }
+                    }
+                </div>
+            </details>
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <span class="collection-add-message" role="status">@message</span>
+            }
+        </span>
     </Authorized>
 </AuthorizeView>
 
@@ -47,6 +50,15 @@
     private bool loaded;
     private bool loading;
     private string? message;
+
+    /// <summary>
+    /// Открытие меню: сообщение прошлого выбора сбрасывается, список коллекций читается один раз
+    /// </summary>
+    private async Task OnToggleAsync()
+    {
+        message = null;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -89,6 +101,7 @@
                 ItemKey = ItemKey,
             });
             message = "Добавлено";
+            await CloseMenuAsync();
         }
         catch (ApiException ex)
         {
@@ -103,4 +116,24 @@
             message = "Сервис недоступен.";
         }
     }
+
+    /// <summary>
+    /// Меню закрывается после успешного добавления: сообщение остаётся рядом с кнопкой
+    /// </summary>
+    private async Task CloseMenuAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("dlCloseCollectionMenus");
+        }
+        catch (JSException)
+        {
+            // Без JS меню останется открытым до клика вне
+        }
+    }
+
+    /// <summary>
+    /// Переход к созданию коллекции из пустого меню (без полной перезагрузки)
+    /// </summary>
+    private void GoToCollections() => Nav.NavigateTo("/me/collections");
 }

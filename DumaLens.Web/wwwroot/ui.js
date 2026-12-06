@@ -58,9 +58,11 @@ window.dlSelectText = function (element) {
     }
 };
 
-// Закрытие выпадающих меню шапки по клику вне и Esc
+// Закрытие выпадающих меню (шапка, «В коллекцию») по клику вне и Esc
+var dlDismissables = 'details.nav-dropdown[open], details.collection-add[open]';
+
 document.addEventListener('click', function (event) {
-    document.querySelectorAll('details.nav-dropdown[open]').forEach(function (item) {
+    document.querySelectorAll(dlDismissables).forEach(function (item) {
         if (!item.contains(event.target)) {
             item.open = false;
         }
@@ -69,11 +71,18 @@ document.addEventListener('click', function (event) {
 
 document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
-        document.querySelectorAll('details.nav-dropdown[open]').forEach(function (item) {
+        document.querySelectorAll(dlDismissables).forEach(function (item) {
             item.open = false;
         });
     }
 });
+
+// Закрытие меню «В коллекцию» после выбора (сообщение остаётся рядом с кнопкой)
+window.dlCloseCollectionMenus = function () {
+    document.querySelectorAll('details.collection-add[open]').forEach(function (item) {
+        item.open = false;
+    });
+};
 
 // После выбора пункта меню закрываем его (навигация Blazor без перезагрузки)
 document.addEventListener('click', function (event) {

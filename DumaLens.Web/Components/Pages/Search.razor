@@ -77,9 +77,9 @@
                 </select>
             </label>
             <label class="field">
-                <span>Важность от</span>
-                <input class="ctl" type="number" min="0" max="10" step="0.5" @bind="minImportance" placeholder="0–10" title="Минимальная экспертная важность законопроекта" />
-            </label>
+                            <span>Важность от</span>
+                            <input class="ctl" type="text" inputmode="decimal" @bind="minImportance" placeholder="0–10" title="Минимальная экспертная важность законопроекта: 0–10" />
+                        </label>
             <label class="field">
                 <span>Аспект тегов</span>
                 <select class="ctl" @bind="tagAspect" disabled="@(selectedTags.Count == 0)"
@@ -125,9 +125,11 @@
             <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
             <AuthorizeView>
                 <Authorized>
-                    <a class="btn-link" href="@BuildSaveQueryUrl()">Сохранить запрос</a>
-                    <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
-                    <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
+                    <div class="actions-right">
+                        <button type="button" class="btn-link" @onclick="SaveQuery">Сохранить запрос</button>
+                        <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
+                        <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
+                    </div>
                 </Authorized>
             </AuthorizeView>
         </div>
@@ -237,6 +239,10 @@ else
         @if (result.Items.Count == 0)
         {
             <EmptyState Message="По заданным условиям ничего не найдено." />
+            @if (ParseMinImportance() is not null)
+            {
+                <p class="table-note">Фильтр «Важность от» учитывает только законопроекты с выставленной экспертной оценкой: пока оценок нет, выдача остаётся пустой.</p>
+            }
             <div class="empty-actions">
                 <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
             </div>

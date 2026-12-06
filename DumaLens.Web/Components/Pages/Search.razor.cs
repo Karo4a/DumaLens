@@ -74,6 +74,7 @@ public partial class Search : ComponentBase, IDisposable
     private ScrollMode pendingScroll = ScrollMode.None;
     private double savedScrollY;
     private string? lastUrl;
+    private string? pendingUrlCleanup;
     private int searchSequence;
 
     /// <summary>
@@ -210,6 +211,19 @@ public partial class Search : ComponentBase, IDisposable
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await JS.InvokeVoidAsync("dlPaintSliders");
+        if (pendingUrlCleanup is { } cleanedUrl)
+        {
+            pendingUrlCleanup = null;
+            try
+            {
+                await JS.InvokeVoidAsync("dlReplaceUrl", cleanedUrl);
+            }
+            catch (JSException)
+            {
+                // Адрес — улучшение: фильтр всё равно не применён, предупреждение показано
+            }
+        }
+
         await ApplyPendingScrollAsync();
         await CompensateCollapseAsync();
     }
@@ -535,6 +549,7 @@ public partial class Search : ComponentBase, IDisposable
         {
             minImportance = string.Empty;
             warning ??= "Минимальная важность должна быть числом от 0 до 10 — фильтр не применён.";
+            pendingUrlCleanup ??= StripUrlParameter("minExpertImportance");
         }
         sort = string.IsNullOrEmpty(Get(map, "sort")) ? "dateDesc" : Get(map, "sort");
         // Сортировка по релевантности без текста — невалидное состояние из ссылки: откатываемся на дату
@@ -542,6 +557,7 @@ public partial class Search : ComponentBase, IDisposable
         {
             sort = "dateDesc";
             warning = "Сортировка по релевантности доступна только с текстовым запросом — показана сортировка по дате.";
+            pendingUrlCleanup ??= StripUrlParameter("sort");
         }
         page = int.TryParse(Get(map, "page"), out var p) && p > 0 ? p : 1;
 
@@ -699,6 +715,36 @@ public partial class Search : ComponentBase, IDisposable
     }
 
     /// <summary>
+    /// Адрес без одного параметра: самоисправленная ссылка не должна тащить невалидное значение
+    /// </summary>
+    private string StripUrlParameter(string name)
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = QueryHelpers.ParseQuery(uri.Query);
+        var pairs = new List<KeyValuePair<string, string?>>();
+        foreach (var pair in query)
+        {
+            if (string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (pair.Value.Count == 0)
+            {
+                pairs.Add(new KeyValuePair<string, string?>(pair.Key, string.Empty));
+                continue;
+            }
+
+            foreach (var value in pair.Value)
+            {
+                pairs.Add(new KeyValuePair<string, string?>(pair.Key, value));
+            }
+        }
+
+        return QueryHelpers.AddQueryString(uri.AbsolutePath, pairs);
+    }
+
+    /// <summary>
     /// Запрошенная страница вне выдачи: результатов нет, но всего их больше нуля
     /// </summary>
     private bool PageOutOfRange => result != null && page > 1 && result.Items.Count == 0 && result.TotalCount > 0;
@@ -845,6 +891,11 @@ public partial class Search : ComponentBase, IDisposable
     private string BuildSaveQueryUrl()
         => "/me/queries?query=" + Uri.EscapeDataString(BuildUrl());
 
+    /// <summary>
+    /// Переход к сохранению текущего поиска без полной перезагрузки страницы
+    /// </summary>
+    private void SaveQuery() => Nav.NavigateTo(BuildSaveQueryUrl());
+
     private static string Get(Dictionary<string, string> map, string key)
     {
         return map.TryGetValue(key, out var value) ? value : string.Empty;
@@ -866,101 +917,27 @@ public partial class Search : ComponentBase, IDisposable
     /// </summary>
     private string PrintFilterSummary()
     {
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(q))
-        {
-            parts.Add($"запрос «{q.Trim()}»");
-        }
-        if (convocation != null)
-        {
-            parts.Add("созыв " + convocation.Value.ToString(CultureInfo.InvariantCulture));
-        }
-        if (!string.IsNullOrWhiteSpace(dateFrom) || !string.IsNullOrWhiteSpace(dateTo))
-        {
-            parts.Add($"период {(string.IsNullOrWhiteSpace(dateFrom) ? "…" : dateFrom)} — {(string.IsNullOrWhiteSpace(dateTo) ? "…" : dateTo)}");
-        }
-        if (!string.IsNullOrWhiteSpace(billNumber))
-        {
-            parts.Add($"законопроект № {billNumber.Trim()}");
-        }
-        if (!string.IsNullOrWhiteSpace(stage))
-        {
-            parts.Add("стадия: " + StageText(stage));
-        }
-        if (!string.IsNullOrWhiteSpace(outcome))
-        {
-            parts.Add("итог: " + OutcomeText(outcome));
-        }
-        if (!string.IsNullOrWhiteSpace(legalBranch))
-        {
-            var branch = legalBranches.FirstOrDefault(item => item.Code == legalBranch);
-            parts.Add("отрасль: " + (branch == null ? legalBranch : $"{branch.Code} — {branch.Title}"));
-        }
-        if (thematicBlock != null)
-        {
-            var block = thematicBlocks.FirstOrDefault(item => item.Id == thematicBlock.Value);
-            parts.Add("тематический блок: " + (block?.Name ?? thematicBlock.Value.ToString(CultureInfo.InvariantCulture)));
-        }
-        if (selectedTags.Count > 0)
-        {
-            var titles = selectedTags
-                .Select(slug => publicTags.FirstOrDefault(tag => tag.Slug == slug)?.Title ?? slug);
-            parts.Add("теги: " + string.Join(", ", titles) + (tagsModeAll ? " (все)" : string.Empty));
-        }
-        if (!string.IsNullOrEmpty(tagAspect) && selectedTags.Count > 0)
-        {
-            parts.Add("аспект тегов: " + TagAspectText(tagAspect));
-        }
-        if (conditions.Count > 0)
-        {
-            parts.Add("фракционных условий: " + conditions.Count.ToString(CultureInfo.InvariantCulture));
-        }
-        if (summaryBranch)
-        {
-            parts.Add("сводка по разделам отрасли");
-        }
-        if (ParseMinImportance() is { } minExpertImportance)
-        {
-            parts.Add("важность от " + minExpertImportance.ToString(CultureInfo.InvariantCulture));
-        }
-        parts.Add("сортировка: " + SortText(sort));
-        return "Фильтры: " + string.Join(" · ", parts) + ".";
+        var text = SearchQueryText.Describe(
+            BuildUrl(),
+            ToDictionary(legalBranches, branch => branch.Code, branch => $"{branch.Code} — {branch.Title}"),
+            ToDictionary(thematicBlocks, block => block.Id, block => block.Name),
+            ToDictionary(publicTags, tag => tag.Slug, tag => tag.Title),
+            ToDictionary(factions, faction => faction.Code, faction => faction.Title));
+        return "Фильтры: " + text + ".";
     }
 
-    private static string TagAspectText(string value)
-        => value switch
-        {
-            "instrument" => "инструмент",
-            "subject" => "предмет",
-            "direction" => "направление",
-            _ => value,
-        };
-
-    private static string StageText(string value)
+    /// <summary>
+    /// Справочник подписей по ключу без исключения на повторах (данные приходят из Api)
+    /// </summary>
+    private static IReadOnlyDictionary<TKey, string> ToDictionary<TItem, TKey>(IEnumerable<TItem> items, Func<TItem, TKey> key, Func<TItem, string> value)
+        where TKey : notnull
     {
-        return Enum.TryParse<VoteStage>(value, out var parsed) ? UiFormat.StageLabel(parsed) : value;
-    }
-
-    private static string OutcomeText(string value)
-    {
-        return value switch
+        var result = new Dictionary<TKey, string>();
+        foreach (var item in items)
         {
-            "accepted" => "Принят",
-            "rejected" => "Отклонён",
-            "unknown" => "Неизвестно",
-            _ => value,
-        };
-    }
+            result[key(item)] = value(item);
+        }
 
-    private static string SortText(string value)
-    {
-        return value switch
-        {
-            "dateAsc" => "по дате ↑",
-            "relevance" => "по релевантности",
-            "acceptCountDesc" => "по числу «за» ↓",
-            "importanceDesc" => "по экспертной важности ↓",
-            _ => "по дате ↓",
-        };
+        return result;
     }
 }

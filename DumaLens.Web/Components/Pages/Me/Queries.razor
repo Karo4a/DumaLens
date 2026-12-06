@@ -18,11 +18,11 @@
     {
         @if (!string.IsNullOrEmpty(error))
         {
-            <div class="banner error">@error</div>
+            <div class="banner error" role="alert">@error</div>
         }
         @if (!string.IsNullOrEmpty(message))
         {
-            <div class="banner warning">@message</div>
+            <div class="banner success" role="status">@message</div>
         }
 
         <div class="card card-section">
@@ -35,6 +35,7 @@
                 <label class="field field-wide">
                     <span>Строка запроса</span>
                     <textarea class="ctl" rows="3" @bind="queryString" placeholder="/search?q=алкоголь&amp;convocation=8"></textarea>
+                    <span class="field-hint">@PreviewText()</span>
                 </label>
             </div>
             <div class="filter-actions">
@@ -55,18 +56,18 @@
             <div class="table-scroll">
                 <table class="matrix">
                     <thead>
-                        <tr><th>Название</th><th>Запрос</th><th>Изменён</th><th></th></tr>
+                        <tr><th>Название</th><th>Условия</th><th>Изменён</th><th>Действие</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var query in queries)
                         {
                             <tr>
                                 <td>@query.Name</td>
-                                <td><a href="@query.QueryString">@QueryLabel(query.QueryString)</a></td>
+                                <td class="query-condition"><button type="button" class="btn-link query-link" title="Открыть поиск с этими условиями" @onclick="() => OpenAsync(query)">@Describe(query.QueryString)</button></td>
                                 <td>@UiFormat.DateTimeLabel(query.UpdatedAt)</td>
                                 <td class="row-actions">
                                     <button type="button" class="btn-link" @onclick="() => Edit(query)">Изменить</button>
-                                    <button type="button" class="btn-link" @onclick="() => DeleteAsync(query.Id)">Удалить</button>
+                                    <button type="button" class="btn-link danger" @onclick="() => AskDelete(query)">Удалить</button>
                                 </td>
                             </tr>
                         }
@@ -75,6 +76,14 @@
             </div>
         }
     }
+
+    <Modal Open="@(pendingDelete != null)" Title="Удалить запрос?" OnClose="CancelDelete">
+        <p>Запрос «@pendingDelete?.Name» будет удалён. Сами голосования и законопроекты не меняются.</p>
+        <div class="modal-actions">
+            <button type="button" class="btn-ghost" @onclick="CancelDelete">Отмена</button>
+            <button type="button" class="btn-danger" @onclick="ConfirmDeleteAsync">Удалить</button>
+        </div>
+    </Modal>
 </ProtectedContent>
 
 @code {
@@ -90,13 +99,27 @@
     [Inject]
     private NavigationManager Nav { get; set; } = default!;
 
+    [Inject]
+    private IClassifiersClient Classifiers { get; set; } = default!;
+
+    [Inject]
+    private ITagsClient Tags { get; set; } = default!;
+
+    [Inject]
+    private IFactionsClient Factions { get; set; } = default!;
+
     private List<SavedQueryApiModel> queries = [];
     private bool loading = true;
     private string name = string.Empty;
     private string queryString = string.Empty;
     private Guid? editingId;
+    private SavedQueryApiModel? pendingDelete;
     private string? error;
     private string? message;
+    private IReadOnlyDictionary<string, string> branchTitles = new Dictionary<string, string>();
+    private IReadOnlyDictionary<int, string> blockTitles = new Dictionary<int, string>();
+    private IReadOnlyDictionary<string, string> tagTitles = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, string> factionTitles = new Dictionary<string, string>();
 
     protected override async Task OnInitializedAsync()
     {
@@ -108,7 +131,71 @@
                 name = "Мой запрос";
             }
         }
+
+        await LoadReferenceTitlesAsync();
         await LoadAsync();
+    }
+
+    /// <summary>
+    /// Подписи официальных признаков и тегов: без них условия запроса читаются только кодами
+    /// </summary>
+    private async Task LoadReferenceTitlesAsync()
+    {
+        try
+        {
+            var catalog = await Classifiers.GetCatalogAsync();
+            branchTitles = ToDictionary(catalog.LegalBranches, branch => branch.Code, branch => $"{branch.Code} — {branch.Title}");
+            blockTitles = ToDictionary(catalog.ThematicBlocks, block => block.Id, block => block.Name);
+        }
+        catch (ApiException)
+        {
+            branchTitles = new Dictionary<string, string>();
+            blockTitles = new Dictionary<int, string>();
+        }
+        catch (HttpRequestException)
+        {
+            branchTitles = new Dictionary<string, string>();
+            blockTitles = new Dictionary<int, string>();
+        }
+        catch (TaskCanceledException)
+        {
+            branchTitles = new Dictionary<string, string>();
+            blockTitles = new Dictionary<int, string>();
+        }
+
+        try
+        {
+            tagTitles = ToDictionary(await Tags.GetAllAsync(), tag => tag.Slug, tag => tag.Title);
+        }
+        catch (ApiException)
+        {
+            tagTitles = new Dictionary<string, string>();
+        }
+        catch (HttpRequestException)
+        {
+            tagTitles = new Dictionary<string, string>();
+        }
+        catch (TaskCanceledException)
+        {
+            tagTitles = new Dictionary<string, string>();
+        }
+
+        try
+        {
+            factionTitles = ToDictionary(await Factions.GetAllAsync(), faction => faction.Code, faction => faction.Title);
+        }
+        catch (ApiException)
+        {
+            factionTitles = new Dictionary<string, string>();
+        }
+        catch (HttpRequestException)
+        {
+            factionTitles = new Dictionary<string, string>();
+        }
+        catch (TaskCanceledException)
+        {
+            factionTitles = new Dictionary<string, string>();
+        }
     }
 
     private async Task LoadAsync()
@@ -174,8 +261,21 @@
         }
     }
 
-    private async Task DeleteAsync(Guid id)
+    private void AskDelete(SavedQueryApiModel query) => pendingDelete = query;
+
+    private void CancelDelete() => pendingDelete = null;
+
+    /// <summary>
+    /// Удаление запроса подтверждено в диалоге
+    /// </summary>
+    private async Task ConfirmDeleteAsync()
     {
+        if (pendingDelete == null)
+        {
+            return;
+        }
+        var id = pendingDelete.Id;
+        pendingDelete = null;
         error = null;
         message = null;
         try
@@ -212,6 +312,43 @@
         queryString = string.Empty;
     }
 
-    private static string QueryLabel(string queryString)
-        => queryString.Length <= 90 ? queryString : queryString[..90] + "…";
+    /// <summary>
+    /// Человекочитаемые условия запроса вместо percent-encoded строки
+    /// </summary>
+    private string Describe(string queryString)
+        => SearchQueryText.Describe(queryString, branchTitles, blockTitles, tagTitles, factionTitles);
+
+    /// <summary>
+    /// Подсказка под полем ввода: что именно сохрантся
+    /// </summary>
+    private string PreviewText()
+        => string.IsNullOrWhiteSpace(queryString)
+            ? "Вставьте ссылку из поиска или нажмите «Сохранить запрос» на странице поиска."
+            : "Условия: " + Describe(queryString) + ".";
+
+    /// <summary>
+    /// Открытие поиска с сохранёнными условиями без полной перезагрузки страницы
+    /// </summary>
+    private void OpenAsync(SavedQueryApiModel query)
+    {
+        if (!Uri.IsWellFormedUriString(query.QueryString, UriKind.Relative))
+        {
+            error = "Строка запроса не похожа на ссылку поиска — измените запрос.";
+            return;
+        }
+
+        Nav.NavigateTo(query.QueryString);
+    }
+
+    private static IReadOnlyDictionary<TKey, string> ToDictionary<TItem, TKey>(IEnumerable<TItem> items, Func<TItem, TKey> key, Func<TItem, string> value)
+        where TKey : notnull
+    {
+        var result = new Dictionary<TKey, string>();
+        foreach (var item in items)
+        {
+            result[key(item)] = value(item);
+        }
+
+        return result;
+    }
 }

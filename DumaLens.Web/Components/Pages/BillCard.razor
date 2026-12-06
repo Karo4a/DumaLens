@@ -1,4 +1,4 @@
-﻿@page "/bills/{number}"
+@page "/bills/{number}"
 @using System.Globalization
 
 <PageTitle>Законопроект № @Number — DumaLens</PageTitle>
@@ -23,6 +23,7 @@ else if (bill != null)
             {
                 <a class="ext" href="@bill.SozdUrl" target="_blank" rel="noopener">Карточка в СОЗД ↗</a>
             }
+            <span class="result-tools"><AddToCollection ItemType="bill" ItemKey="@bill.Number" /></span>
         </div>
     </div>
 
@@ -118,7 +119,14 @@ else if (bill != null)
     <div class="card-section card">
         <div class="section-head">
             <h2>Экспертная важность</h2>
-            <span class="mini-legend">оценка Модератора: 0–10 с обязательным обоснованием</span>
+            <AuthorizeView Roles="Moderator,Administrator">
+                <Authorized>
+                    <span class="mini-legend">оценка Модератора: 0–10, обоснование обязательно</span>
+                </Authorized>
+                <NotAuthorized>
+                    <span class="mini-legend">экспертная оценка по шкале 0–10</span>
+                </NotAuthorized>
+            </AuthorizeView>
         </div>
         @if (bill.Importance?.ExpertScore is { } expertScore)
         {
@@ -146,38 +154,47 @@ else if (bill != null)
         {
             <p class="table-note">Экспертная оценка не выставлена.</p>
         }
-        <div class="importance-actions">
-            <AddToCollection ItemType="bill" ItemKey="@bill.Number" />
+        <div class="importance-editor">
+            <AuthorizeView Roles="Moderator,Administrator">
+                <Authorized>
+                    @if (!importanceEditing)
+                    {
+                        <button type="button" class="btn-ghost" @onclick="StartImportanceEdit">@(bill.Importance?.ExpertScore is null ? "Выставить оценку" : "Изменить оценку")</button>
+                    }
+                    else
+                    {
+                        <form class="importance-form" @onsubmit="SaveImportanceAsync" @onsubmit:preventDefault>
+                            <label class="field">
+                                <span>Оценка <span class="req" aria-hidden="true">*</span></span>
+                                <input class="ctl" type="text" inputmode="decimal" @bind="importanceScore" placeholder="0–10" />
+                                <span class="field-hint">кратно 0,5</span>
+                            </label>
+                            <label class="field">
+                                <span>Версия методики</span>
+                                <input class="ctl" @bind="importanceMethodology" />
+                            </label>
+                            <label class="field field-wide">
+                                <span>Обоснование <span class="req" aria-hidden="true">*</span></span>
+                                <textarea class="ctl" rows="3" maxlength="2000" @bind="importanceJustification" @bind:event="oninput"></textarea>
+                                <span class="field-hint">@importanceJustification.Length из 2000 символов</span>
+                            </label>
+                            <div class="field-wide importance-form-actions">
+                                <button type="submit" class="btn-primary">Сохранить оценку</button>
+                                <button type="button" class="btn-link" @onclick="CancelImportanceEdit">Отмена</button>
+                            </div>
+                        </form>
+                    }
+                    @if (!string.IsNullOrEmpty(importanceError))
+                    {
+                        <div class="text-danger" role="alert">@importanceError</div>
+                    }
+                    @if (!string.IsNullOrEmpty(importanceMessage))
+                    {
+                        <p class="hint" role="status">@importanceMessage</p>
+                    }
+                </Authorized>
+            </AuthorizeView>
         </div>
-        <AuthorizeView Roles="Moderator,Administrator">
-            <Authorized>
-                <div class="importance-form">
-                    <label class="field">
-                        <span>Оценка (0–10, шаг 0,5)</span>
-                        <input class="ctl" type="number" min="0" max="10" step="0.5" @bind="importanceScore" />
-                    </label>
-                    <label class="field">
-                        <span>Версия методики</span>
-                        <input class="ctl" @bind="importanceMethodology" />
-                    </label>
-                    <label class="field field-wide">
-                        <span>Обоснование</span>
-                        <textarea class="ctl" rows="3" @bind="importanceJustification"></textarea>
-                    </label>
-                    <div class="field-wide">
-                        <button type="button" class="btn-primary" @onclick="SaveImportanceAsync">Сохранить оценку</button>
-                        @if (!string.IsNullOrEmpty(importanceMessage))
-                        {
-                            <span class="hint">@importanceMessage</span>
-                        }
-                        @if (!string.IsNullOrEmpty(importanceError))
-                        {
-                            <div class="text-danger">@importanceError</div>
-                        }
-                    </div>
-                </div>
-            </Authorized>
-        </AuthorizeView>
     </div>
 
     <div class="card-section card">
@@ -233,8 +250,32 @@ else if (bill != null)
     private string importanceScore = string.Empty;
     private string importanceJustification = string.Empty;
     private string importanceMethodology = "expert-v1";
+    private bool importanceEditing;
     private string? importanceError;
     private string? importanceMessage;
+
+    /// <summary>
+    /// Открытие формы экспертной оценки (просмотр и правка разделены)
+    /// </summary>
+    private void StartImportanceEdit()
+    {
+        importanceError = null;
+        importanceMessage = null;
+        importanceEditing = true;
+    }
+
+    /// <summary>
+    /// Отмена правки: поля возвращаются к сохранённой оценке, форма закрывается
+    /// </summary>
+    private void CancelImportanceEdit()
+    {
+        importanceError = null;
+        importanceMessage = null;
+        importanceEditing = false;
+        importanceScore = bill?.Importance?.ExpertScore?.ToString("0.#", CultureInfo.InvariantCulture) ?? string.Empty;
+        importanceJustification = bill?.Importance?.ExpertJustification ?? string.Empty;
+        importanceMethodology = bill?.Importance?.MethodologyVersion ?? "expert-v1";
+    }
 
     /// <summary>
     /// Сохранение экспертной оценки (Модератор): оценка, обоснование, версия методики
@@ -249,6 +290,25 @@ else if (bill != null)
             importanceError = "Оценка должна быть числом от 0 до 10.";
             return;
         }
+
+        if (Math.Abs((score * 2) - Math.Round(score * 2)) > 1e-9)
+        {
+            importanceError = "Экспертная оценка ставится с шагом 0,5.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(importanceJustification))
+        {
+            importanceError = "Обоснование экспертной оценки обязательно.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(importanceMethodology))
+        {
+            importanceError = "Версия методики обязательна.";
+            return;
+        }
+
         try
         {
             var result = await Bills.SetImportanceAsync(Number, new SetImportanceRequestApiModel
@@ -262,6 +322,7 @@ else if (bill != null)
                 bill.Importance = result;
             }
             importanceMessage = "Оценка сохранена.";
+            importanceEditing = false;
         }
         catch (ApiException<ApiValidationExceptionDetail> ex)
         {
@@ -288,6 +349,9 @@ else if (bill != null)
         importanceScore = string.Empty;
         importanceJustification = string.Empty;
         importanceMethodology = "expert-v1";
+        importanceEditing = false;
+        importanceError = null;
+        importanceMessage = null;
         try
         {
             bill = await Bills.GetCardAsync(Number);

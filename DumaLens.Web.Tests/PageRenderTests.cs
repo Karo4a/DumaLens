@@ -513,18 +513,18 @@ public class PageRenderTests
     }
 
     /// <summary>
-    /// Модератор видит форму экспертной оценки в карточке законопроекта
+    /// Модератор видит точку входа в правку экспертной оценки; форма скрыта до нажатия «Изменить»
     /// </summary>
     [Fact]
-    public async Task BillCard_ModeratorSeesImportanceForm()
+    public async Task BillCard_ModeratorSeesImportanceEditEntry()
     {
         using var factory = new WebTestFactory { TestRole = "Moderator" };
         factory.Bills.Setup(b => b.GetCardAsync("500091-8")).ReturnsAsync(TestData.Bill500091());
 
         var html = await GetHtml(factory, "/bills/500091-8");
 
-        html.Should().Contain("Сохранить оценку");
-        html.Should().Contain("Обоснование");
+        html.Should().Contain("Выставить оценку");
+        html.Should().NotContain("Сохранить оценку");
     }
 
     /// <summary>
@@ -534,17 +534,19 @@ public class PageRenderTests
     public async Task Queries_RendersSavedQueriesAndPrefillsFromUrl()
     {
         using var factory = new WebTestFactory { TestRole = "User" };
+        SetupReferences(factory);
+        factory.Tags.Setup(client => client.GetAllAsync()).ReturnsAsync(TestData.TagList().ToList());
         factory.Me.Setup(client => client.GetSavedQueriesAsync())
             .ReturnsAsync(new List<SavedQueryApiModel>
             {
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Name = "Алкоголь VIII",
-                    QueryString = "/search?q=алкоголь&convocation=8",
-                    CreatedAt = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero),
-                    UpdatedAt = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero),
-                },
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Алкоголь VIII",
+                        QueryString = "/search?q=алкоголь&convocation=8",
+                        CreatedAt = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero),
+                        UpdatedAt = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero),
+                    },
             });
         var url = "/me/queries?query=" + Uri.EscapeDataString("/search?q=" + Uri.EscapeDataString("штраф") + "&convocation=8");
 
@@ -552,6 +554,7 @@ public class PageRenderTests
 
         html.Should().Contain("Сохранённые запросы");
         html.Should().Contain("Алкоголь VIII");
+        html.Should().Contain("запрос «алкоголь»", "условия показаны словами, а не percent-encoded строкой");
         html.Should().Contain("/search?q=%D1%88%D1%82%D1%80%D0%B0%D1%84&convocation=8");
         html.Should().Contain("Сохранить запрос");
     }

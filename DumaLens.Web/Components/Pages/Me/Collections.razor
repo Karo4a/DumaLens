@@ -1,4 +1,5 @@
-﻿@page "/me/collections"
+@page "/me/collections"
+@using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Мои коллекции — DumaLens</PageTitle>
 
@@ -18,11 +19,11 @@
     {
         @if (!string.IsNullOrEmpty(error))
         {
-            <div class="banner error">@error</div>
+            <div class="banner error" role="alert">@error</div>
         }
         @if (!string.IsNullOrEmpty(message))
         {
-            <div class="banner warning">@message</div>
+            <div class="banner success" role="status">@message</div>
         }
 
         <div class="card card-section">
@@ -53,7 +54,7 @@
                 <div class="mini-factions">
                     @foreach (var collection in collections)
                     {
-                        <button type="button" class='chip @(selected?.Id == collection.Id ? "chip-active" : "")' @onclick="() => SelectAsync(collection.Id)">
+                        <button type="button" class='chip @(selected?.Id == collection.Id ? "chip-active" : "")' aria-pressed="@(selected?.Id == collection.Id ? "true" : "false")" @onclick="() => SelectAsync(collection.Id)">
                             @collection.Name — @collection.VoteCount @UiFormat.Plural(collection.VoteCount, "голосование", "голосования", "голосований") и @collection.BillCount @UiFormat.Plural(collection.BillCount, "законопроект", "законопроекта", "законопроектов")
                         </button>
                     }
@@ -66,10 +67,10 @@
             <div class="card card-section">
                 <div class="section-head">
                     <h2>@selected.Name</h2>
-                    <div>
+                    <div class="section-actions">
                         <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
                         <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
-                        <button type="button" class="btn-link" @onclick="DeleteAsync">Удалить коллекцию</button>
+                        <button type="button" class="btn-link danger" @onclick="AskDeleteCollection">Удалить коллекцию</button>
                     </div>
                 </div>
                 @if (!string.IsNullOrEmpty(selected.Description))
@@ -98,7 +99,7 @@
                     <div class="table-scroll">
                         <table class="matrix">
                             <thead>
-                                <tr><th>Тип</th><th>Название</th><th>Дата</th><th>Важность</th><th></th></tr>
+                                <tr><th>Тип</th><th>Название</th><th>Дата голосования</th><th>Важность</th><th>Действие</th></tr>
                             </thead>
                             <tbody>
                                 @foreach (var item in selected.Items)
@@ -109,7 +110,7 @@
                                         <td>@(item.VotedAt.HasValue ? UiFormat.DateTimeLabel(item.VotedAt.Value) : "—")</td>
                                         <td>@(item.ExpertScore.HasValue ? item.ExpertScore.Value.ToString("0.#") : "—")</td>
                                         <td class="row-actions">
-                                            <button type="button" class="btn-link" @onclick="() => RemoveAsync(item)">Удалить</button>
+                                            <button type="button" class="btn-link danger" @onclick="() => AskRemoval(item)">Удалить</button>
                                         </td>
                                     </tr>
                                 }
@@ -120,6 +121,30 @@
             </div>
         }
     }
+
+    <Modal Open="@confirmDeleteCollection" Title="Удалить коллекцию?" OnClose="CancelDeleteCollection">
+        @if (selected != null)
+        {
+            <p>
+                Коллекция «@selected.Name» будет удалена вместе с элементами:
+                @selected.VoteCount @UiFormat.Plural(selected.VoteCount, "голосование", "голосования", "голосований") и
+                @selected.BillCount @UiFormat.Plural(selected.BillCount, "законопроект", "законопроекта", "законопроектов").
+                Действие необратимо.
+            </p>
+        }
+        <div class="modal-actions">
+            <button type="button" class="btn-ghost" @onclick="CancelDeleteCollection">Отмена</button>
+            <button type="button" class="btn-danger" @onclick="DeleteAsync">Удалить коллекцию</button>
+        </div>
+    </Modal>
+
+    <Modal Open="@(pendingRemoval != null)" Title="Убрать из коллекции?" OnClose="CancelRemoval">
+        <p>«@pendingRemoval?.Title» будет убран из коллекции «@selected?.Name». Сама карточка остаётся в системе.</p>
+        <div class="modal-actions">
+            <button type="button" class="btn-ghost" @onclick="CancelRemoval">Отмена</button>
+            <button type="button" class="btn-danger" @onclick="ConfirmRemovalAsync">Убрать</button>
+        </div>
+    </Modal>
 </ProtectedContent>
 
 @code {
@@ -129,19 +154,45 @@
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
+    [Inject]
+    private NavigationManager Nav { get; set; } = default!;
+
     private List<CollectionApiModel> collections = [];
     private CollectionApiModel? selected;
     private bool loading = true;
+    private bool initialized;
     private string newName = string.Empty;
     private string newDescription = string.Empty;
     private string editName = string.Empty;
     private string editDescription = string.Empty;
     private string? error;
     private string? message;
+    private bool confirmDeleteCollection;
+    private CollectionItemApiModel? pendingRemoval;
 
-    protected override async Task OnInitializedAsync()
+    /// <summary>
+    /// Выбранная коллекция восстанавливается из адреса (?collection=id): перезагрузка и «назад» выбор не теряют
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
     {
-        await LoadAsync();
+        if (!initialized)
+        {
+            initialized = true;
+            await LoadAsync();
+            await SyncSelectionFromUrlAsync();
+            return;
+        }
+
+        if (!TryGetCollectionFromUrl(out var id))
+        {
+            selected = null;
+            return;
+        }
+
+        if (selected?.Id != id)
+        {
+            await SelectAsync(id, updateUrl: false);
+        }
     }
 
     private async Task LoadAsync()
@@ -186,6 +237,22 @@
         }
     }
 
+    private async Task SyncSelectionFromUrlAsync()
+    {
+        if (TryGetCollectionFromUrl(out var id) && collections.Any(collection => collection.Id == id))
+        {
+            await SelectAsync(id, updateUrl: false);
+        }
+    }
+
+    private bool TryGetCollectionFromUrl(out Guid id)
+    {
+        id = Guid.Empty;
+        var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
+        return query.TryGetValue("collection", out var values)
+            && Guid.TryParse(values.ToString(), out id);
+    }
+
     private async Task CreateAsync()
     {
         error = null;
@@ -221,7 +288,7 @@
         }
     }
 
-    private async Task SelectAsync(Guid id)
+    private async Task SelectAsync(Guid id, bool updateUrl = true)
     {
         error = null;
         try
@@ -229,6 +296,10 @@
             selected = await Me.GetCollectionAsync(id);
             editName = selected.Name;
             editDescription = selected.Description ?? string.Empty;
+            if (updateUrl)
+            {
+                Nav.NavigateTo($"/me/collections?collection={id}", replace: true);
+            }
         }
         catch (ApiException ex)
         {
@@ -283,19 +354,29 @@
         }
     }
 
+    private void AskDeleteCollection() => confirmDeleteCollection = selected != null;
+
+    private void CancelDeleteCollection() => confirmDeleteCollection = false;
+
+    /// <summary>
+    /// Удаление коллекции подтверждено в диалоге: показываются объём и необратимость
+    /// </summary>
     private async Task DeleteAsync()
     {
         if (selected == null)
         {
             return;
         }
+        confirmDeleteCollection = false;
         error = null;
         message = null;
+        var name = selected.Name;
         try
         {
             await Me.DeleteCollectionAsync(selected.Id);
             selected = null;
-            message = "Коллекция удалена.";
+            Nav.NavigateTo("/me/collections", replace: true);
+            message = $"Коллекция «{name}» удалена.";
             await LoadAsync();
         }
         catch (ApiException ex)
@@ -312,21 +393,32 @@
         }
     }
 
-    private async Task RemoveAsync(CollectionItemApiModel item)
+    private void AskRemoval(CollectionItemApiModel item) => pendingRemoval = item;
+
+    private void CancelRemoval() => pendingRemoval = null;
+
+    /// <summary>
+    /// Удаление элемента коллекции подтверждено в диалоге
+    /// </summary>
+    private async Task ConfirmRemovalAsync()
     {
-        if (selected == null)
+        if (selected == null || pendingRemoval == null)
         {
             return;
         }
+        var item = pendingRemoval;
+        var collectionId = selected.Id;
+        pendingRemoval = null;
         error = null;
         message = null;
         try
         {
-            await Me.RemoveCollectionItemAsync(selected.Id, item.ItemType, item.ItemKey);
+            await Me.RemoveCollectionItemAsync(collectionId, item.ItemType, item.ItemKey);
+            message = "Элемент убран из коллекции.";
             await LoadAsync();
             if (selected != null)
             {
-                await SelectAsync(selected.Id);
+                await SelectAsync(collectionId, updateUrl: false);
             }
         }
         catch (ApiException ex)
@@ -381,6 +473,9 @@
         }
     }
 
+    /// <summary>
+    /// Имя файла из Content-Disposition: берётся пара filename=… целиком, без хвоста filename*=UTF-8''
+    /// </summary>
     private static string GetFileName(FileResponse file, string fallback)
     {
         const string key = "Content-Disposition";
@@ -389,14 +484,45 @@
             var disposition = values.FirstOrDefault();
             if (!string.IsNullOrEmpty(disposition))
             {
-                var marker = "filename=";
-                var index = disposition.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-                if (index >= 0)
+                var name = FindDispositionName(disposition);
+                if (!string.IsNullOrEmpty(name))
                 {
-                    return disposition[(index + marker.Length)..].Trim('"', ' ');
+                    return name;
                 }
             }
         }
+
         return fallback;
+    }
+
+    private static string? FindDispositionName(string disposition)
+    {
+        string? extended = null;
+        foreach (var rawPart in disposition.Split(';'))
+        {
+            var part = rawPart.Trim();
+            if (part.StartsWith("filename*=", StringComparison.OrdinalIgnoreCase))
+            {
+                var encoded = part["filename*=".Length..].Trim();
+                var marker = encoded.IndexOf("''", StringComparison.Ordinal);
+                if (marker >= 0)
+                {
+                    extended = Uri.UnescapeDataString(encoded[(marker + 2)..]);
+                }
+
+                continue;
+            }
+
+            if (part.StartsWith("filename=", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = part["filename=".Length..].Trim('"', ' ');
+                if (!string.IsNullOrEmpty(name))
+                {
+                    return name;
+                }
+            }
+        }
+
+        return extended;
     }
 }
