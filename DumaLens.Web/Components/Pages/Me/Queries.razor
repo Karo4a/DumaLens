@@ -1,0 +1,217 @@
+﻿@page "/me/queries"
+
+<PageTitle>Мои запросы — DumaLens</PageTitle>
+
+<Breadcrumbs Items="@(new BreadcrumbItem[] { new("Мои исследования", "/me/queries"), new("Сохранённые запросы") })" />
+
+<ProtectedContent>
+    <div class="page-head">
+        <h1>Сохранённые запросы</h1>
+        <p class="lead">Личные наборы фильтров: восстановление открывает поиск с теми же условиями. Запросы видны только вам.</p>
+    </div>
+
+    @if (loading)
+    {
+        <LoadingBlock />
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <div class="banner error">@error</div>
+        }
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <div class="banner warning">@message</div>
+        }
+
+        <div class="card card-section">
+            <div class="section-head"><h2>@(editingId.HasValue ? "Изменить запрос" : "Новый запрос")</h2></div>
+            <div class="filters-grid">
+                <label class="field">
+                    <span>Название</span>
+                    <input class="ctl" @bind="name" placeholder="Например: НЛ за, КПРФ против" />
+                </label>
+                <label class="field field-wide">
+                    <span>Строка запроса</span>
+                    <textarea class="ctl" rows="3" @bind="queryString" placeholder="/search?q=алкоголь&amp;convocation=8"></textarea>
+                </label>
+            </div>
+            <div class="filter-actions">
+                <button type="button" class="btn-primary" @onclick="SaveAsync">@(editingId.HasValue ? "Сохранить изменения" : "Сохранить запрос")</button>
+                @if (editingId.HasValue)
+                {
+                    <button type="button" class="btn-link" @onclick="CancelEdit">Отмена</button>
+                }
+            </div>
+        </div>
+
+        @if (queries.Count == 0)
+        {
+            <EmptyState Message="Сохранённых запросов пока нет. Найдите голосования и нажмите «Сохранить запрос» на странице поиска." />
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="matrix">
+                    <thead>
+                        <tr><th>Название</th><th>Запрос</th><th>Изменён</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var query in queries)
+                        {
+                            <tr>
+                                <td>@query.Name</td>
+                                <td><a href="@query.QueryString">@QueryLabel(query.QueryString)</a></td>
+                                <td>@UiFormat.DateTimeLabel(query.UpdatedAt)</td>
+                                <td class="row-actions">
+                                    <button type="button" class="btn-link" @onclick="() => Edit(query)">Изменить</button>
+                                    <button type="button" class="btn-link" @onclick="() => DeleteAsync(query.Id)">Удалить</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</ProtectedContent>
+
+@code {
+    /// <summary>
+    /// Строка запроса из URL страницы поиска (предзаполнение формы)
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "query")]
+    public string? Query { get; set; }
+
+    [Inject]
+    private IMeClient Me { get; set; } = default!;
+
+    [Inject]
+    private NavigationManager Nav { get; set; } = default!;
+
+    private List<SavedQueryApiModel> queries = [];
+    private bool loading = true;
+    private string name = string.Empty;
+    private string queryString = string.Empty;
+    private Guid? editingId;
+    private string? error;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(Query))
+        {
+            queryString = Query;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = "Мой запрос";
+            }
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            queries = (await Me.GetSavedQueriesAsync()).ToList();
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        message = null;
+        try
+        {
+            if (editingId is { } id)
+            {
+                await Me.UpdateSavedQueryAsync(id, new UpdateSavedQueryRequestApiModel { Name = name, QueryString = queryString });
+                message = "Запрос изменён.";
+            }
+            else
+            {
+                await Me.CreateSavedQueryAsync(new CreateSavedQueryRequestApiModel { Name = name, QueryString = queryString });
+                message = "Запрос сохранён.";
+            }
+            CancelEdit();
+            await LoadAsync();
+        }
+        catch (ApiException<ApiValidationExceptionDetail> ex)
+        {
+            error = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        error = null;
+        message = null;
+        try
+        {
+            await Me.DeleteSavedQueryAsync(id);
+            message = "Запрос удалён.";
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private void Edit(SavedQueryApiModel query)
+    {
+        editingId = query.Id;
+        name = query.Name;
+        queryString = query.QueryString;
+    }
+
+    private void CancelEdit()
+    {
+        editingId = null;
+        name = string.Empty;
+        queryString = string.Empty;
+    }
+
+    private static string QueryLabel(string queryString)
+        => queryString.Length <= 90 ? queryString : queryString[..90] + "…";
+}

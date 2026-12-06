@@ -117,6 +117,12 @@ public class Program
         builder.Services.RegisterAssemblyInterfacesAssignableTo<IServiceAnchor>(ServiceLifetime.Scoped);
         builder.Services.RegisterAssemblyInterfacesAssignableTo<IRepositoryAnchor>(ServiceLifetime.Scoped);
         builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+        // Лимит строк экспорта — конфигурация (по умолчанию 10 000, 17-roles-design.md §7.3)
+        builder.Services.AddSingleton(provider =>
+        {
+            var configuration = provider.GetRequiredService<IConfiguration>();
+            return configuration.GetSection(ExportOptions.SectionName).Get<ExportOptions>() ?? new ExportOptions();
+        });
         builder.Services.AddSingleton(_ =>
         {
             var mapConfig = new MapperConfiguration(cfg =>

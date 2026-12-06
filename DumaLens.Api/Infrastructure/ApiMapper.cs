@@ -5,6 +5,7 @@ using DumaLens.Api.Models.Classifiers;
 using DumaLens.Api.Models.Convocations;
 using DumaLens.Api.Models.Deputies;
 using DumaLens.Api.Models.Factions;
+using DumaLens.Api.Models.Me;
 using DumaLens.Api.Models.Stats;
 using DumaLens.Api.Models.Tags;
 using DumaLens.Api.Models.Users;
@@ -45,6 +46,8 @@ public class ApiMapper : Profile
             .ForMember(destination => destination.Id, option => option.MapFrom(source => source.SiteId));
         CreateMap<BillFactionPositionModel, BillFactionPositionApiModel>();
         CreateMap<BillSearchItemModel, BillSearchItemApiModel>();
+        CreateMap<ImportanceModel, ImportanceApiModel>();
+        CreateMap<SetImportanceRequestApiModel, SetImportanceModel>();
         CreateMap<FactionCardModel, FactionApiModel>();
         CreateMap<FactionPeriodModel, FactionPeriodApiModel>()
             .ForMember(destination => destination.Convocation, option => option.MapFrom(source => source.ConvocationNumber));
@@ -97,5 +100,14 @@ public class ApiMapper : Profile
         CreateMap<QuarantineItemModel, QuarantineItemApiModel>();
         CreateMap<CorrectionModel, CorrectionApiModel>();
         CreateMap<ApplyCorrectionRequestApiModel, ApplyCorrectionModel>();
+        // Рабочее место исследователя (Э12)
+        CreateMap<SavedQueryModel, SavedQueryApiModel>();
+        CreateMap<CreateSavedQueryRequestApiModel, CreateSavedQueryModel>();
+        CreateMap<UpdateSavedQueryRequestApiModel, UpdateSavedQueryModel>();
+        CreateMap<CollectionModel, CollectionApiModel>();
+        CreateMap<CollectionItemModel, CollectionItemApiModel>();
+        CreateMap<CreateCollectionRequestApiModel, CreateCollectionModel>();
+        CreateMap<UpdateCollectionRequestApiModel, UpdateCollectionModel>();
+        CreateMap<AddCollectionItemRequestApiModel, AddCollectionItemModel>();
     }
 }

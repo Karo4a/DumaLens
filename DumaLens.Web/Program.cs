@@ -69,6 +69,8 @@ public partial class Program
             new ModerationClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
         builder.Services.AddScoped<IAuditClient>(sp =>
             new AuditClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
+        builder.Services.AddScoped<IMeClient>(sp =>
+            new MeClient(apiBaseUrl, CreateAuthenticatedHttpClient(sp)) { ReadResponseAsString = true });
 
         var app = builder.Build();
         if (!app.Environment.IsDevelopment())

@@ -30,7 +30,7 @@ public class ApiClientSmokeTests
         var client = new VotesClient("", fixture.CreateClient());
 
         // Act
-        var search = await client.SearchAsync("алкоголь", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
+        var search = await client.SearchAsync("алкоголь", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
         var thirdReading = search.Items.Single(x => x.Stage == VoteStage.ThirdReading);
         var details = await client.GetDetailsAsync(thirdReading.Id, CancellationToken.None);
 

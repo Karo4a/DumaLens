@@ -1,0 +1,106 @@
+﻿@inject IMeClient Me
+@inject NavigationManager Nav
+
+<AuthorizeView>
+    <Authorized>
+        <details class="collection-add">
+            <summary class="chip collection-add-toggle" @onclick="LoadAsync">В коллекцию</summary>
+            <div class="collection-add-menu">
+                @if (loading)
+                {
+                    <span class="hint">Загрузка…</span>
+                }
+                else if (collections.Count == 0)
+                {
+                    <a class="collection-add-item" href="/me/collections">Создать коллекцию</a>
+                }
+                else
+                {
+                    @foreach (var collection in collections)
+                    {
+                        <button type="button" class="collection-add-item" @onclick="() => AddAsync(collection.Id)">@collection.Name</button>
+                    }
+                }
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <span class="collection-add-message">@message</span>
+                }
+            </div>
+        </details>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    /// <summary>
+    /// Тип элемента коллекции (vote/bill)
+    /// </summary>
+    [Parameter]
+    public string ItemType { get; set; } = "vote";
+
+    /// <summary>
+    /// Ключ элемента (id сайта или номер законопроекта)
+    /// </summary>
+    [Parameter]
+    public string ItemKey { get; set; } = string.Empty;
+
+    private IReadOnlyList<CollectionApiModel> collections = [];
+    private bool loaded;
+    private bool loading;
+    private string? message;
+
+    private async Task LoadAsync()
+    {
+        if (loaded || loading)
+        {
+            return;
+        }
+        loading = true;
+        try
+        {
+            collections = (await Me.GetCollectionsAsync()).ToList();
+            loaded = true;
+        }
+        catch (ApiException ex)
+        {
+            message = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            message = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            message = "Сервис недоступен.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task AddAsync(Guid collectionId)
+    {
+        message = null;
+        try
+        {
+            await Me.AddCollectionItemAsync(collectionId, new AddCollectionItemRequestApiModel
+            {
+                ItemType = ItemType,
+                ItemKey = ItemKey,
+            });
+            message = "Добавлено";
+        }
+        catch (ApiException ex)
+        {
+            message = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            message = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            message = "Сервис недоступен.";
+        }
+    }
+}

@@ -59,6 +59,7 @@ public partial class Search : ComponentBase, IDisposable
     private string tagAspect = string.Empty;
     private bool tagsModeAll;
     private bool summaryBranch;
+    private string minImportance = string.Empty;
     private string sort = "dateDesc";
     private int page = 1;
 
@@ -263,6 +264,10 @@ public partial class Search : ComponentBase, IDisposable
 
     private async Task ApplySearch()
     {
+        if (!ValidateMinImportance())
+        {
+            return;
+        }
         page = 1;
         await PrepareScrollAsync(ScrollMode.Preserve);
         Nav.NavigateTo(BuildUrl());
@@ -283,6 +288,7 @@ public partial class Search : ComponentBase, IDisposable
         tagAspect = string.Empty;
         tagsModeAll = false;
         summaryBranch = false;
+        minImportance = string.Empty;
         sort = "dateDesc";
         page = 1;
         conditions = [];
@@ -311,6 +317,10 @@ public partial class Search : ComponentBase, IDisposable
 
     private async Task RunSearch()
     {
+        if (!ValidateMinImportance())
+        {
+            return;
+        }
         var sequence = ++searchSequence;
         loading = true;
         error = null;
@@ -343,6 +353,7 @@ public partial class Search : ComponentBase, IDisposable
                 // API: tagAspect без tags — 422; пустой фильтр не отправляем вовсе
                 selectedTags.Count > 0 ? NullIfEmpty(tagAspect) : null,
                 summaryBranch ? "legalBranch" : null,
+                ParseMinImportance(),
                 sort,
                 page,
                 DefaultPageSize,
@@ -394,6 +405,72 @@ public partial class Search : ComponentBase, IDisposable
             {
                 loading = false;
             }
+        }
+    }
+
+    /// <summary>
+    /// Экспорт текущей выборки в CSV/JSON (фракционные условия передаются индексно, как в поиске)
+    /// </summary>
+    private async Task ExportAsync(string format)
+    {
+        if (!ValidateMinImportance())
+        {
+            return;
+        }
+        error = null;
+        errorDetails = [];
+        try
+        {
+            var requestConditions = conditions
+                .Select(c => new FactionConditionRequestApiModel
+                {
+                    Faction = c.Faction,
+                    Result = c.Result,
+                    Operator = c.Operator,
+                    Threshold = c.Threshold,
+                    Basis = c.Basis,
+                })
+                .ToList();
+            var file = await Votes.ExportWithConditionsAsync(
+                NullIfEmpty(q),
+                convocation,
+                ParseDate(dateFrom),
+                ParseDate(dateTo),
+                NullIfEmpty(billNumber),
+                NullIfEmpty(stage),
+                NullIfEmpty(outcome),
+                NullIfEmpty(legalBranch),
+                thematicBlock,
+                selectedTags.Count > 0 ? selectedTags : null,
+                tagsModeAll ? "all" : null,
+                selectedTags.Count > 0 ? NullIfEmpty(tagAspect) : null,
+                summaryBranch ? "legalBranch" : null,
+                ParseMinImportance(),
+                sort,
+                requestConditions.Count > 0 ? requestConditions : null,
+                format);
+            await JS.InvokeVoidAsync(
+                "dlDownloadFile",
+                file.FileName,
+                file.ContentType,
+                Convert.ToBase64String(file.Content));
+        }
+        catch (ApiException<ApiValidationExceptionDetail> ex)
+        {
+            error = "Экспорт невозможен";
+            errorDetails = ex.Result?.Errors?.Select(item => item.Message).ToList() ?? [];
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис поиска недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис поиска недоступен.";
         }
     }
 
@@ -451,6 +528,14 @@ public partial class Search : ComponentBase, IDisposable
 
         tagsModeAll = string.Equals(Get(map, "tagsMode"), "all", StringComparison.OrdinalIgnoreCase);
         summaryBranch = string.Equals(Get(map, "summary"), "legalBranch", StringComparison.OrdinalIgnoreCase);
+        minImportance = Get(map, "minExpertImportance");
+        if (!string.IsNullOrWhiteSpace(minImportance)
+            && (!double.TryParse(minImportance.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var importance)
+                || importance < 0 || importance > 10))
+        {
+            minImportance = string.Empty;
+            warning ??= "Минимальная важность должна быть числом от 0 до 10 — фильтр не применён.";
+        }
         sort = string.IsNullOrEmpty(Get(map, "sort")) ? "dateDesc" : Get(map, "sort");
         // Сортировка по релевантности без текста — невалидное состояние из ссылки: откатываемся на дату
         if (sort == "relevance" && string.IsNullOrWhiteSpace(q))
@@ -576,6 +661,11 @@ public partial class Search : ComponentBase, IDisposable
         if (summaryBranch)
         {
             parameters["summary"] = "legalBranch";
+        }
+
+        if (ParseMinImportance() is { } minExpertImportance)
+        {
+            parameters["minExpertImportance"] = minExpertImportance.ToString(CultureInfo.InvariantCulture);
         }
 
         if (sort != "dateDesc")
@@ -727,6 +817,34 @@ public partial class Search : ComponentBase, IDisposable
         Nav.NavigateTo(BuildUrl());
     }
 
+    /// <summary>
+    /// Минимальная экспертная важность из фильтра (0–10); null — фильтр не задан
+    /// </summary>
+    private double? ParseMinImportance()
+        => double.TryParse(minImportance.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            && value >= 0 && value <= 10
+            ? value
+            : null;
+
+    /// <summary>
+    /// Проверяет поле минимальной важности перед поиском и экспортом; пустое значение допустимо
+    /// </summary>
+    private bool ValidateMinImportance()
+    {
+        if (string.IsNullOrWhiteSpace(minImportance) || ParseMinImportance() is not null)
+        {
+            return true;
+        }
+        warning = "Минимальная важность должна быть числом от 0 до 10 — фильтр не применён.";
+        return false;
+    }
+
+    /// <summary>
+    /// Ссылка сохранения текущего поиска в личном рабочем месте
+    /// </summary>
+    private string BuildSaveQueryUrl()
+        => "/me/queries?query=" + Uri.EscapeDataString(BuildUrl());
+
     private static string Get(Dictionary<string, string> map, string key)
     {
         return map.TryGetValue(key, out var value) ? value : string.Empty;
@@ -801,6 +919,10 @@ public partial class Search : ComponentBase, IDisposable
         {
             parts.Add("сводка по разделам отрасли");
         }
+        if (ParseMinImportance() is { } minExpertImportance)
+        {
+            parts.Add("важность от " + minExpertImportance.ToString(CultureInfo.InvariantCulture));
+        }
         parts.Add("сортировка: " + SortText(sort));
         return "Фильтры: " + string.Join(" · ", parts) + ".";
     }
@@ -837,6 +959,7 @@ public partial class Search : ComponentBase, IDisposable
             "dateAsc" => "по дате ↑",
             "relevance" => "по релевантности",
             "acceptCountDesc" => "по числу «за» ↓",
+            "importanceDesc" => "по экспертной важности ↓",
             _ => "по дате ↓",
         };
     }

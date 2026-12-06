@@ -1,0 +1,402 @@
+﻿@page "/me/collections"
+
+<PageTitle>Мои коллекции — DumaLens</PageTitle>
+
+<Breadcrumbs Items="@(new BreadcrumbItem[] { new("Мои исследования", "/me/collections"), new("Коллекции") })" />
+
+<ProtectedContent>
+    <div class="page-head">
+        <h1>Коллекции</h1>
+        <p class="lead">Личные наборы голосований и законопроектов. Коллекции видны только вам; экспорт — CSV или JSON.</p>
+    </div>
+
+    @if (loading)
+    {
+        <LoadingBlock />
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <div class="banner error">@error</div>
+        }
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <div class="banner warning">@message</div>
+        }
+
+        <div class="card card-section">
+            <div class="section-head"><h2>Новая коллекция</h2></div>
+            <div class="filters-grid">
+                <label class="field">
+                    <span>Название</span>
+                    <input class="ctl" @bind="newName" />
+                </label>
+                <label class="field field-wide">
+                    <span>Описание</span>
+                    <input class="ctl" @bind="newDescription" />
+                </label>
+            </div>
+            <div class="filter-actions">
+                <button type="button" class="btn-primary" @onclick="CreateAsync">Создать коллекцию</button>
+            </div>
+        </div>
+
+        @if (collections.Count == 0)
+        {
+            <EmptyState Message="Коллекций пока нет. Добавляйте голосования и законопроекты кнопкой «В коллекцию» в выдаче и карточках." />
+        }
+        else
+        {
+            <div class="card card-section">
+                <div class="section-head"><h2>Мои коллекции</h2></div>
+                <div class="mini-factions">
+                    @foreach (var collection in collections)
+                    {
+                        <button type="button" class='chip @(selected?.Id == collection.Id ? "chip-active" : "")' @onclick="() => SelectAsync(collection.Id)">
+                            @collection.Name — @collection.VoteCount @UiFormat.Plural(collection.VoteCount, "голосование", "голосования", "голосований") и @collection.BillCount @UiFormat.Plural(collection.BillCount, "законопроект", "законопроекта", "законопроектов")
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (selected != null)
+        {
+            <div class="card card-section">
+                <div class="section-head">
+                    <h2>@selected.Name</h2>
+                    <div>
+                        <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
+                        <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
+                        <button type="button" class="btn-link" @onclick="DeleteAsync">Удалить коллекцию</button>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(selected.Description))
+                {
+                    <p class="table-note">@selected.Description</p>
+                }
+                <div class="filters-grid">
+                    <label class="field">
+                        <span>Название</span>
+                        <input class="ctl" @bind="editName" />
+                    </label>
+                    <label class="field field-wide">
+                        <span>Описание</span>
+                        <input class="ctl" @bind="editDescription" />
+                    </label>
+                </div>
+                <div class="filter-actions">
+                    <button type="button" class="btn-primary" @onclick="UpdateAsync">Сохранить коллекцию</button>
+                </div>
+                @if (selected.Items.Count == 0)
+                {
+                    <EmptyState Message="В коллекции нет элементов." />
+                }
+                else
+                {
+                    <div class="table-scroll">
+                        <table class="matrix">
+                            <thead>
+                                <tr><th>Тип</th><th>Название</th><th>Дата</th><th>Важность</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in selected.Items)
+                                {
+                                    <tr>
+                                        <td>@(item.ItemType == "vote" ? "Голосование" : "Законопроект")</td>
+                                        <td><a href="@item.Href">@item.Title</a></td>
+                                        <td>@(item.VotedAt.HasValue ? UiFormat.DateTimeLabel(item.VotedAt.Value) : "—")</td>
+                                        <td>@(item.ExpertScore.HasValue ? item.ExpertScore.Value.ToString("0.#") : "—")</td>
+                                        <td class="row-actions">
+                                            <button type="button" class="btn-link" @onclick="() => RemoveAsync(item)">Удалить</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+    }
+</ProtectedContent>
+
+@code {
+    [Inject]
+    private IMeClient Me { get; set; } = default!;
+
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
+    private List<CollectionApiModel> collections = [];
+    private CollectionApiModel? selected;
+    private bool loading = true;
+    private string newName = string.Empty;
+    private string newDescription = string.Empty;
+    private string editName = string.Empty;
+    private string editDescription = string.Empty;
+    private string? error;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            collections = (await Me.GetCollectionsAsync()).ToList();
+            if (selected != null)
+            {
+                var summary = collections.FirstOrDefault(x => x.Id == selected.Id);
+                if (summary == null)
+                {
+                    selected = null;
+                }
+                else
+                {
+                    selected.Name = summary.Name;
+                    selected.Description = summary.Description;
+                    selected.VoteCount = summary.VoteCount;
+                    selected.BillCount = summary.BillCount;
+                    selected.UpdatedAt = summary.UpdatedAt;
+                }
+            }
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        message = null;
+        try
+        {
+            var created = await Me.CreateCollectionAsync(new CreateCollectionRequestApiModel
+            {
+                Name = newName,
+                Description = string.IsNullOrWhiteSpace(newDescription) ? null : newDescription,
+            });
+            newName = string.Empty;
+            newDescription = string.Empty;
+            message = "Коллекция создана.";
+            await LoadAsync();
+            await SelectAsync(created.Id);
+        }
+        catch (ApiException<ApiValidationExceptionDetail> ex)
+        {
+            error = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private async Task SelectAsync(Guid id)
+    {
+        error = null;
+        try
+        {
+            selected = await Me.GetCollectionAsync(id);
+            editName = selected.Name;
+            editDescription = selected.Description ?? string.Empty;
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (selected == null)
+        {
+            return;
+        }
+        error = null;
+        message = null;
+        try
+        {
+            var updated = await Me.UpdateCollectionAsync(selected.Id, new UpdateCollectionRequestApiModel
+            {
+                Name = editName,
+                Description = string.IsNullOrWhiteSpace(editDescription) ? null : editDescription,
+            });
+            selected.Name = updated.Name;
+            selected.Description = updated.Description;
+            selected.UpdatedAt = updated.UpdatedAt;
+            message = "Коллекция сохранена.";
+            await LoadAsync();
+        }
+        catch (ApiException<ApiValidationExceptionDetail> ex)
+        {
+            error = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (selected == null)
+        {
+            return;
+        }
+        error = null;
+        message = null;
+        try
+        {
+            await Me.DeleteCollectionAsync(selected.Id);
+            selected = null;
+            message = "Коллекция удалена.";
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private async Task RemoveAsync(CollectionItemApiModel item)
+    {
+        if (selected == null)
+        {
+            return;
+        }
+        error = null;
+        message = null;
+        try
+        {
+            await Me.RemoveCollectionItemAsync(selected.Id, item.ItemType, item.ItemKey);
+            await LoadAsync();
+            if (selected != null)
+            {
+                await SelectAsync(selected.Id);
+            }
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private async Task ExportAsync(string format)
+    {
+        if (selected == null)
+        {
+            return;
+        }
+        error = null;
+        try
+        {
+            using var file = await Me.ExportCollectionAsync(selected.Id, format);
+            using var stream = new MemoryStream();
+            await file.Stream.CopyToAsync(stream);
+            var fileName = GetFileName(file, $"collection.{format}");
+            var contentType = format == "json" ? "application/json" : "text/csv";
+            await JS.InvokeVoidAsync("dlDownloadFile", fileName, contentType, Convert.ToBase64String(stream.ToArray()));
+        }
+        catch (ApiException<ApiValidationExceptionDetail> ex)
+        {
+            error = string.Join("; ", ex.Result?.Errors?.Select(detail => detail.Message) ?? []);
+            if (string.IsNullOrEmpty(error))
+            {
+                error = "Экспорт невозможен — сузьте выборку.";
+            }
+        }
+        catch (ApiException ex)
+        {
+            error = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Сервис недоступен.";
+        }
+    }
+
+    private static string GetFileName(FileResponse file, string fallback)
+    {
+        const string key = "Content-Disposition";
+        if (file.Headers.TryGetValue(key, out var values))
+        {
+            var disposition = values.FirstOrDefault();
+            if (!string.IsNullOrEmpty(disposition))
+            {
+                var marker = "filename=";
+                var index = disposition.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                if (index >= 0)
+                {
+                    return disposition[(index + marker.Length)..].Trim('"', ' ');
+                }
+            }
+        }
+        return fallback;
+    }
+}

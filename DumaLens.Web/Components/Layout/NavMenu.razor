@@ -13,6 +13,17 @@
             <NavLink class="nav-link" href="/factions" Match="NavLinkMatch.Prefix">Фракции</NavLink>
             <NavLink class="nav-link" href="/deputies" Match="NavLinkMatch.Prefix">Депутаты</NavLink>
             <NavLink class="nav-link" href="/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
+            <AuthorizeView>
+                <Authorized>
+                    <details class="nav-dropdown">
+                        <summary class="nav-link nav-dropdown-toggle">Мои исследования <span aria-hidden="true">▾</span></summary>
+                        <div class="nav-dropdown-menu">
+                            <NavLink class="nav-dropdown-item" href="/me/queries" Match="NavLinkMatch.Prefix">Сохранённые запросы</NavLink>
+                            <NavLink class="nav-dropdown-item" href="/me/collections" Match="NavLinkMatch.Prefix">Коллекции</NavLink>
+                        </div>
+                    </details>
+                </Authorized>
+            </AuthorizeView>
             <AuthorizeView Roles="Moderator,Administrator">
                 <details class="nav-dropdown">
                     <summary class="nav-link nav-dropdown-toggle">Модерация <span aria-hidden="true">▾</span></summary>

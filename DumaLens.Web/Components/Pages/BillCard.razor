@@ -1,4 +1,5 @@
 ﻿@page "/bills/{number}"
+@using System.Globalization
 
 <PageTitle>Законопроект № @Number — DumaLens</PageTitle>
 
@@ -115,6 +116,71 @@ else if (bill != null)
     </div>
 
     <div class="card-section card">
+        <div class="section-head">
+            <h2>Экспертная важность</h2>
+            <span class="mini-legend">оценка Модератора: 0–10 с обязательным обоснованием</span>
+        </div>
+        @if (bill.Importance?.ExpertScore is { } expertScore)
+        {
+            <div class="importance-line">
+                <b class="importance-value">@expertScore.ToString("0.#")</b>
+                <span class="importance-max">/ 10</span>
+                <span class="mini-legend">
+                    @(bill.Importance.ExpertAssessedByName ?? "автор скрыт")
+                    @if (bill.Importance.ExpertAssessedAt is { } assessedAt)
+                    {
+                        <text> · @UiFormat.DateTimeLabel(assessedAt)</text>
+                    }
+                    @if (!string.IsNullOrEmpty(bill.Importance.MethodologyVersion))
+                    {
+                        <text> · методика @bill.Importance.MethodologyVersion</text>
+                    }
+                </span>
+            </div>
+            @if (!string.IsNullOrEmpty(bill.Importance.ExpertJustification))
+            {
+                <p class="importance-justification">@bill.Importance.ExpertJustification</p>
+            }
+        }
+        else
+        {
+            <p class="table-note">Экспертная оценка не выставлена.</p>
+        }
+        <div class="importance-actions">
+            <AddToCollection ItemType="bill" ItemKey="@bill.Number" />
+        </div>
+        <AuthorizeView Roles="Moderator,Administrator">
+            <Authorized>
+                <div class="importance-form">
+                    <label class="field">
+                        <span>Оценка (0–10, шаг 0,5)</span>
+                        <input class="ctl" type="number" min="0" max="10" step="0.5" @bind="importanceScore" />
+                    </label>
+                    <label class="field">
+                        <span>Версия методики</span>
+                        <input class="ctl" @bind="importanceMethodology" />
+                    </label>
+                    <label class="field field-wide">
+                        <span>Обоснование</span>
+                        <textarea class="ctl" rows="3" @bind="importanceJustification"></textarea>
+                    </label>
+                    <div class="field-wide">
+                        <button type="button" class="btn-primary" @onclick="SaveImportanceAsync">Сохранить оценку</button>
+                        @if (!string.IsNullOrEmpty(importanceMessage))
+                        {
+                            <span class="hint">@importanceMessage</span>
+                        }
+                        @if (!string.IsNullOrEmpty(importanceError))
+                        {
+                            <div class="text-danger">@importanceError</div>
+                        }
+                    </div>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+
+    <div class="card-section card">
         <div class="section-head"><h2>Хронология голосований</h2></div>
         @if (bill.Votes.Count == 0)
         {
@@ -164,14 +230,73 @@ else if (bill != null)
     private BillApiModel? bill;
     private bool loading = true;
     private string? error;
+    private string importanceScore = string.Empty;
+    private string importanceJustification = string.Empty;
+    private string importanceMethodology = "expert-v1";
+    private string? importanceError;
+    private string? importanceMessage;
+
+    /// <summary>
+    /// Сохранение экспертной оценки (Модератор): оценка, обоснование, версия методики
+    /// </summary>
+    private async Task SaveImportanceAsync()
+    {
+        importanceError = null;
+        importanceMessage = null;
+        if (!double.TryParse(importanceScore.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var score)
+            || score < 0 || score > 10)
+        {
+            importanceError = "Оценка должна быть числом от 0 до 10.";
+            return;
+        }
+        try
+        {
+            var result = await Bills.SetImportanceAsync(Number, new SetImportanceRequestApiModel
+            {
+                Score = score,
+                Justification = importanceJustification,
+                MethodologyVersion = importanceMethodology,
+            });
+            if (bill != null)
+            {
+                bill.Importance = result;
+            }
+            importanceMessage = "Оценка сохранена.";
+        }
+        catch (ApiException<ApiValidationExceptionDetail> ex)
+        {
+            importanceError = string.Join("; ", ex.Result?.Errors?.Select(item => item.Message) ?? []);
+        }
+        catch (ApiException ex)
+        {
+            importanceError = ApiErrorText.Describe(ex);
+        }
+        catch (HttpRequestException)
+        {
+            importanceError = "Сервис недоступен.";
+        }
+        catch (TaskCanceledException)
+        {
+            importanceError = "Сервис недоступен.";
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
         error = null;
+        importanceScore = string.Empty;
+        importanceJustification = string.Empty;
+        importanceMethodology = "expert-v1";
         try
         {
             bill = await Bills.GetCardAsync(Number);
+            if (bill.Importance != null)
+            {
+                importanceScore = bill.Importance.ExpertScore?.ToString("0.#", CultureInfo.InvariantCulture) ?? string.Empty;
+                importanceJustification = bill.Importance.ExpertJustification ?? string.Empty;
+                importanceMethodology = bill.Importance.MethodologyVersion ?? "expert-v1";
+            }
         }
         catch (ApiException ex) when (ex.StatusCode == 404)
         {

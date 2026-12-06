@@ -77,6 +77,11 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
     public Mock<IAuditClient> Audit { get; } = new();
 
     /// <summary>
+    /// Мок клиента личного рабочего места (Э12)
+    /// </summary>
+    public Mock<IMeClient> Me { get; } = new();
+
+    /// <summary>
     /// Роль предзаполненного пользователя цепи: если задана, защищённые страницы видят
     /// аутентифицированного пользователя уже на пререндере (Moderator/Administrator)
     /// </summary>
@@ -88,6 +93,14 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
     public WebTestFactory()
     {
         Tags.Setup(client => client.GetAllAsync()).ReturnsAsync(new List<TagApiModel>());
+        Me.Setup(client => client.GetSavedQueriesAsync())
+            .ReturnsAsync(new List<SavedQueryApiModel>());
+        Me.Setup(client => client.GetSavedQueriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<SavedQueryApiModel>());
+        Me.Setup(client => client.GetCollectionsAsync())
+            .ReturnsAsync(new List<CollectionApiModel>());
+        Me.Setup(client => client.GetCollectionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<CollectionApiModel>());
     }
 
     /// <summary>
@@ -109,6 +122,7 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
             services.RemoveAll<ITagsClient>();
             services.RemoveAll<IModerationClient>();
             services.RemoveAll<IAuditClient>();
+            services.RemoveAll<IMeClient>();
             services.AddSingleton(Votes.Object);
             services.AddSingleton(Bills.Object);
             services.AddSingleton(Factions.Object);
@@ -121,6 +135,7 @@ public sealed class WebTestFactory : WebApplicationFactory<Program>
             services.AddSingleton(Tags.Object);
             services.AddSingleton(Moderation.Object);
             services.AddSingleton(Audit.Object);
+            services.AddSingleton(Me.Object);
 
             if (TestRole != null)
             {

@@ -10,6 +10,11 @@
             <span class="chip">@Vote.Convocation созыв</span>
             <span class="result-date">@UiFormat.DateTimeLabel(Vote.VotedAt)</span>
             <ResultBadge Text="@UiFormat.OutcomeLabel(Vote.Outcome)" CssClass="@UiFormat.OutcomeClass(Vote.Outcome)" Small="true" />
+            @if (Vote.ExpertScore.HasValue)
+            {
+                <span class="chip chip-importance" title="Экспертная важность законопроекта">Важность @Vote.ExpertScore.Value.ToString("0.#")</span>
+            }
+            <span class="result-tools"><AddToCollection ItemType="vote" ItemKey="@Vote.Id.ToString()" /></span>
         </div>
         @if (Vote.Tags is { Count: > 0 } tags)
         {

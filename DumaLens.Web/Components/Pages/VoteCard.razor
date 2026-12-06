@@ -20,6 +20,10 @@ else if (vote != null)
             <span class="chip">@UiFormat.StageLabel(vote.Stage)</span>
             <span class="chip">@vote.Convocation созыв</span>
             <span class="chip">№ @vote.Id</span>
+            @if (vote.ExpertScore.HasValue)
+            {
+                <span class="chip chip-importance" title="Экспертная важность законопроекта">Важность @vote.ExpertScore.Value.ToString("0.#")</span>
+            }
         </div>
         <h1 class="card-title">@vote.Title</h1>
         <div class="card-meta">
@@ -29,6 +33,7 @@ else if (vote != null)
                 <span><b>Законопроект:</b> <a href="/bills/@vote.BillNumber">№ @vote.BillNumber</a></span>
             }
             <span><b>Источник:</b> @UiFormat.SourceLabel(vote.Source)</span>
+            <span class="result-tools"><AddToCollection ItemType="vote" ItemKey="@Id.ToString()" /></span>
         </div>
     </div>
 

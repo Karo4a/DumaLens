@@ -73,6 +73,11 @@ public class SearchVotesRequestApiModel
     public string? Summary { get; set; }
 
     /// <summary>
+    /// Минимальная экспертная важность законопроекта (0–10); голосования без законопроекта не попадают
+    /// </summary>
+    public decimal? MinExpertImportance { get; set; }
+
+    /// <summary>
     /// Сортировка (токен: dateDesc, dateAsc, relevance, acceptCountDesc)
     /// </summary>
     public string? Sort { get; set; }

@@ -77,6 +77,10 @@
                 </select>
             </label>
             <label class="field">
+                <span>Важность от</span>
+                <input class="ctl" type="number" min="0" max="10" step="0.5" @bind="minImportance" placeholder="0–10" title="Минимальная экспертная важность законопроекта" />
+            </label>
+            <label class="field">
                 <span>Аспект тегов</span>
                 <select class="ctl" @bind="tagAspect" disabled="@(selectedTags.Count == 0)"
                         title="Аспект применяется вместе с выбранными тегами">
@@ -119,6 +123,13 @@
                 <span>Все выбранные теги</span>
             </label>
             <button type="button" class="btn-link" @onclick="ResetFilters">Сбросить фильтры</button>
+            <AuthorizeView>
+                <Authorized>
+                    <a class="btn-link" href="@BuildSaveQueryUrl()">Сохранить запрос</a>
+                    <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
+                    <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
+                </Authorized>
+            </AuthorizeView>
         </div>
     </div>
 </div>
@@ -206,6 +217,7 @@ else
                     <option value="dateAsc">по дате ↑</option>
                     <option value="relevance" disabled="@string.IsNullOrWhiteSpace(q)">по релевантности</option>
                     <option value="acceptCountDesc">по числу «за» ↓</option>
+                    <option value="importanceDesc">по экспертной важности ↓</option>
                 </select>
             </label>
         </div>

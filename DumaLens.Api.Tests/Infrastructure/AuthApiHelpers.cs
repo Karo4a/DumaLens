@@ -79,4 +79,28 @@ internal static class AuthApiHelpers
         }
         return await client.SendAsync(request);
     }
+
+    /// <summary>
+    /// Выполняет PUT JSON с Bearer-токеном
+    /// </summary>
+    internal static async Task<HttpResponseMessage> PutWithBearer(this HttpClient client, string url, object? body, string accessToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, url);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        if (body != null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+        return await client.SendAsync(request);
+    }
+
+    /// <summary>
+    /// Выполняет DELETE с Bearer-токеном
+    /// </summary>
+    internal static async Task<HttpResponseMessage> DeleteWithBearer(this HttpClient client, string url, string accessToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, url);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        return await client.SendAsync(request);
+    }
 }

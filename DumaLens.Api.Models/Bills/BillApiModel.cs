@@ -28,6 +28,11 @@ public class BillApiModel
     public IReadOnlyCollection<TagApiModel> Tags { get; set; } = [];
 
     /// <summary>
+    /// Экспертная важность (null — оценка не поставлена)
+    /// </summary>
+    public ImportanceApiModel? Importance { get; set; }
+
+    /// <summary>
     /// Голосования по законопроекту в хронологическом порядке
     /// </summary>
     public IReadOnlyCollection<BillVoteApiModel> Votes { get; set; } = [];

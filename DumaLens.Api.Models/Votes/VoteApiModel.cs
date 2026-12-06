@@ -69,6 +69,11 @@ public class VoteApiModel
     public bool HasResults { get; set; }
 
     /// <summary>
+    /// Экспертная важность законопроекта (null — оценки нет или голосование без законопроекта)
+    /// </summary>
+    public decimal? ExpertScore { get; set; }
+
+    /// <summary>
     /// Статистика по фракциям
     /// </summary>
     public IReadOnlyCollection<VoteFactionStatsApiModel> FactionStats { get; set; } = [];
