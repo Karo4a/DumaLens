@@ -1,0 +1,38 @@
+<details class="nav-dropdown nav-group">
+    <summary class="nav-link nav-dropdown-toggle">Справочники</summary>
+    <div class="nav-dropdown-menu">
+        <NavLink class="nav-dropdown-item" href="/convocations" Match="NavLinkMatch.Prefix">Созывы</NavLink>
+        <NavLink class="nav-dropdown-item" href="/factions" Match="NavLinkMatch.Prefix">Фракции</NavLink>
+        <NavLink class="nav-dropdown-item" href="/deputies" Match="NavLinkMatch.Prefix">Депутаты</NavLink>
+        <NavLink class="nav-dropdown-item" href="/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
+    </div>
+</details>
+<AuthorizeView>
+    <Authorized>
+        <details class="nav-dropdown nav-group">
+            <summary class="nav-link nav-dropdown-toggle">Мои исследования</summary>
+            <div class="nav-dropdown-menu">
+                <NavLink class="nav-dropdown-item" href="/me/queries" Match="NavLinkMatch.Prefix">Сохранённые запросы</NavLink>
+                <NavLink class="nav-dropdown-item" href="/me/collections" Match="NavLinkMatch.Prefix">Коллекции</NavLink>
+            </div>
+        </details>
+    </Authorized>
+</AuthorizeView>
+<AuthorizeView Roles="Moderator,Administrator">
+    <details class="nav-dropdown nav-group">
+        <summary class="nav-link nav-dropdown-toggle">Модерация</summary>
+        <div class="nav-dropdown-menu">
+            <NavLink class="nav-dropdown-item" href="/moderation/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
+            <NavLink class="nav-dropdown-item" href="/moderation/quality" Match="NavLinkMatch.Prefix">Качество данных</NavLink>
+        </div>
+    </details>
+</AuthorizeView>
+<AuthorizeView Roles="Administrator">
+    <details class="nav-dropdown nav-group">
+        <summary class="nav-link nav-dropdown-toggle">Администрирование</summary>
+        <div class="nav-dropdown-menu">
+            <NavLink class="nav-dropdown-item" href="/admin/users" Match="NavLinkMatch.Prefix">Пользователи</NavLink>
+            <NavLink class="nav-dropdown-item" href="/admin/audit" Match="NavLinkMatch.Prefix">Аудит</NavLink>
+        </div>
+    </details>
+</AuthorizeView>

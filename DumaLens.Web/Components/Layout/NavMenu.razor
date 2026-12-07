@@ -3,8 +3,10 @@
 @inject IAuthClient AuthClient
 @inject IClientTokenStore TokenStore
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IDisposable
 
-<header class="navbar">
+<header class="navbar" id="app-header">
     <div class="nav-inner">
         <a class="brand" href="/">
             <span class="brand-mark" aria-hidden="true">
@@ -15,46 +17,35 @@
                     <rect x="27" y="17" width="8" height="30" rx="1.8" fill="#cf222e" />
                     <rect x="37.7" y="31" width="8" height="16" rx="1.8" fill="#57606a" />
                 </svg>
-            </span>DumaLens</a>
-        <nav class="nav-links" aria-label="Основная навигация">
-            <NavLink class="nav-link" href="/search" Match="NavLinkMatch.Prefix">Поиск</NavLink>
-            <NavLink class="nav-link" href="/convocations" Match="NavLinkMatch.Prefix">Созывы</NavLink>
-            <NavLink class="nav-link" href="/factions" Match="NavLinkMatch.Prefix">Фракции</NavLink>
-            <NavLink class="nav-link" href="/deputies" Match="NavLinkMatch.Prefix">Депутаты</NavLink>
-            <NavLink class="nav-link" href="/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
-            <AuthorizeView>
-                <Authorized>
-                    <details class="nav-dropdown">
-                        <summary class="nav-link nav-dropdown-toggle">Мои исследования <span aria-hidden="true">▾</span></summary>
-                        <div class="nav-dropdown-menu">
-                            <NavLink class="nav-dropdown-item" href="/me/queries" Match="NavLinkMatch.Prefix">Сохранённые запросы</NavLink>
-                            <NavLink class="nav-dropdown-item" href="/me/collections" Match="NavLinkMatch.Prefix">Коллекции</NavLink>
-                        </div>
-                    </details>
-                </Authorized>
-            </AuthorizeView>
-            <AuthorizeView Roles="Moderator,Administrator">
-                <details class="nav-dropdown">
-                    <summary class="nav-link nav-dropdown-toggle">Модерация <span aria-hidden="true">▾</span></summary>
-                    <div class="nav-dropdown-menu">
-                        <NavLink class="nav-dropdown-item" href="/moderation/tags" Match="NavLinkMatch.Prefix">Теги</NavLink>
-                        <NavLink class="nav-dropdown-item" href="/moderation/quality" Match="NavLinkMatch.Prefix">Качество данных</NavLink>
-                    </div>
-                </details>
-            </AuthorizeView>
+            </span>DumaLens
+        </a>
+        <NavLink class="nav-link nav-search" href="/search" Match="NavLinkMatch.Prefix">Поиск</NavLink>
+        @* Строка: разделы, которые помещаются; лишние скрипт переносит в панель по приоритету *@
+        <div class="nav-row" id="nav-row">
+            <NavMenuGroups />
+        </div>
+        @* Бургер-панель: показывает только разделы, не поместившиеся в строке *@
+        <nav class="nav-links" id="nav-menu" aria-label="Основная навигация">
+            <NavMenuGroups />
         </nav>
         <div class="nav-right">
+            <button type="button" class="nav-burger" aria-label="Открыть меню" aria-expanded="false" aria-controls="nav-menu" hidden>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+                    <path d="M3 5h14M3 10h14M3 15h14" />
+                </svg>
+            </button>
             <ThemeToggle />
             <AuthorizeView>
                 <Authorized>
                     <details class="nav-dropdown nav-account">
-                        <summary class="nav-link nav-dropdown-toggle">@(context.User.Identity?.Name ?? "Профиль") <span aria-hidden="true">▾</span></summary>
+                        <summary class="nav-link nav-dropdown-toggle nav-account-toggle" aria-label="Аккаунт: @(context.User.Identity?.Name ?? "Профиль")" title="@(context.User.Identity?.Name ?? "Профиль")">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+                                <circle cx="12" cy="8.2" r="3.5" />
+                                <path d="M4.9 19.6c.7-3.6 3.6-5.6 7.1-5.6s6.4 2 7.1 5.6" />
+                            </svg>
+                        </summary>
                         <div class="nav-dropdown-menu">
                             <NavLink class="nav-dropdown-item" href="/profile" Match="NavLinkMatch.Prefix">Профиль</NavLink>
-                            <AuthorizeView Roles="Administrator" Context="adminContext">
-                                <NavLink class="nav-dropdown-item" href="/admin/users" Match="NavLinkMatch.Prefix">Пользователи</NavLink>
-                                <NavLink class="nav-dropdown-item" href="/admin/audit" Match="NavLinkMatch.Prefix">Аудит</NavLink>
-                            </AuthorizeView>
                             <button class="nav-dropdown-item nav-logout" @onclick="LogoutAsync">Выйти</button>
                         </div>
                     </details>
@@ -68,6 +59,38 @@
 </header>
 
 @code {
+    /// <summary>
+    /// Подписка на переходы: панель-бургер закрывается при смене страницы
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    /// <summary>
+    /// Освобождение подписки
+    /// </summary>
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("dlNavClose");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Цепь уже недоступна (принудительная перезагрузка при выходе) — закрывать нечего
+        }
+        catch (InvalidOperationException)
+        {
+            // Пререндеринг: JS ещё не подключён
+        }
+    }
+
     private async Task LogoutAsync()
     {
         try

@@ -278,7 +278,7 @@ public class PageRenderTests
 
         var html = await GetHtml(factory, "/search?q=" + Uri.EscapeDataString("алкоголь"));
 
-        html.Should().Contain("href=\"/search\" class=\"nav-link active\"", "вкладка «Поиск» активна и при строке запроса");
+        html.Should().Contain("href=\"/search\" class=\"nav-link nav-search active\"", "вкладка «Поиск» активна и при строке запроса");
     }
 
     [Fact]
@@ -302,7 +302,7 @@ public class PageRenderTests
 
         var html = await GetHtml(factory, "/factions/ER");
 
-        html.Should().Contain("href=\"/factions\" class=\"nav-link active\"", "вкладка «Фракции» активна на карточке");
+        html.Should().Contain("href=\"/factions\" class=\"nav-dropdown-item active\"", "вкладка «Фракции» активна на карточке и подсвечивает группу «Справочники»");
     }
 
     [Fact]
@@ -354,6 +354,9 @@ public class PageRenderTests
 
         html.Should().Contain("Сводка по разделам отрасли");
         html.Should().Contain("Хозяйственная деятельность");
+        // Число в чипе сводки отделено от тире неразрывным пробелом: обычный пробел
+        // на границе элементов разметки схлопывается, и выходило «—223»
+        html.Should().Contain("Хозяйственная деятельность\u00a0—\u00a0<b>223");
         factory.Votes.Verify(v => v.SearchWithConditionsAsync(
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
             It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), "090.000.000", 62699,

@@ -202,7 +202,7 @@ else
             <div class="mini-factions">
                 @foreach (var branch in VisibleBranches)
                 {
-                    <button type="button" class="chip" aria-pressed="@(legalBranch == branch.TopCode + ".000.000" ? "true" : "false")" @onclick="() => FilterByBranch(branch.TopCode)">@branch.Title — <b>@UiFormat.Number(branch.Count)</b></button>
+                    <button type="button" class="chip" aria-pressed="@(legalBranch == branch.TopCode + ".000.000" ? "true" : "false")" @onclick="() => FilterByBranch(branch.TopCode)">@branch.Title&nbsp;—&nbsp;<b>@UiFormat.Number(branch.Count)</b></button>
                 }
                 @if (HiddenBranchesCount > 0 && !summaryExpanded)
                 {
