@@ -115,6 +115,8 @@ public class Program
         builder.Services.AddScoped<IReader>(x => x.GetRequiredService<DumaLensContext>());
         builder.Services.AddScoped<IWriter>(x => x.GetRequiredService<DumaLensContext>());
         builder.Services.AddScoped<IUnitOfWork>(x => x.GetRequiredService<DumaLensContext>());
+        // Справочники фильтров кешируются в памяти: данные меняются только импортом
+        builder.Services.AddMemoryCache();
         builder.Services.RegisterAssemblyInterfacesAssignableTo<IServiceAnchor>(ServiceLifetime.Scoped);
         builder.Services.RegisterAssemblyInterfacesAssignableTo<IRepositoryAnchor>(ServiceLifetime.Scoped);
         builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();

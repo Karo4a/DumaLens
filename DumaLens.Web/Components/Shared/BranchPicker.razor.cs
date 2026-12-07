@@ -9,7 +9,7 @@ namespace DumaLens.Web.Components.Shared;
 /// Поле выбора отрасли законодательства с поиском по коду и названию
 /// </summary>
 /// <remarks>
-/// Нативное поле ввода вместо select: 534 кода и названия до 151 символа не помещаются
+/// Нативное поле ввода вместо select: 1169 кодов и названия до 151 символа не помещаются
 /// в выпадающий список select, а его ширина неуправляема. Панель фиксируется по ширине поля,
 /// поиск идёт по подстроке кода и названия, разделы можно сворачивать, состояние фильтра хранится в URL.
 /// Пока поле закрыто, оно доступно только для чтения: правка подписи не превращается в поисковый запрос.
@@ -28,6 +28,7 @@ public partial class BranchPicker : ComponentBase
     private bool open;
     private int active = -1;
     private bool scrollPending;
+    private bool defaultCollapseApplied;
 
     /// <summary>
     /// Все коды классификатора
@@ -64,6 +65,7 @@ public partial class BranchPicker : ComponentBase
     protected override void OnParametersSet()
     {
         groups = BranchOptions.Build(Codes, Value);
+        ApplyDefaultCollapse();
         if (!open)
         {
             text = BranchOptions.Display(groups, Value);
@@ -177,7 +179,10 @@ public partial class BranchPicker : ComponentBase
                 }
                 if (flat.Count > 0)
                 {
-                    active = Math.Min(active + 1, flat.Count - 1);
+                    if (!(active >= flat.Count - 1 && ExpandAdjacentSection(1)))
+                    {
+                        active = Math.Min(active + 1, flat.Count - 1);
+                    }
                     scrollPending = true;
                 }
                 break;
@@ -189,7 +194,10 @@ public partial class BranchPicker : ComponentBase
                 }
                 if (flat.Count > 0)
                 {
-                    active = Math.Max(active - 1, 0);
+                    if (!(active <= 0 && ExpandAdjacentSection(-1)))
+                    {
+                        active = Math.Max(active - 1, 0);
+                    }
                     scrollPending = true;
                 }
                 break;
@@ -312,5 +320,80 @@ public partial class BranchPicker : ComponentBase
                 flat.Add(option);
             }
         }
+    }
+
+    /// <summary>
+    /// Сворачивает все разделы, кроме первого, при первом заполнении справочника
+    /// </summary>
+    /// <remarks>
+    /// Развёрнутый справочник — 1169 пунктов: первое открытие рисовало их все и занимало ~330 мс.
+    /// Раздел выбранной отрасли раскрывает <see cref="OpenAsync"/>, при поиске свёрнутость
+    /// игнорируется, так что совпадения из свёрнутых разделов всё равно видны
+    /// </remarks>
+    private void ApplyDefaultCollapse()
+    {
+        if (defaultCollapseApplied || groups.Count == 0)
+        {
+            return;
+        }
+        collapsed.Clear();
+        foreach (var group in groups.Skip(1))
+        {
+            collapsed.Add(group.Title);
+        }
+        defaultCollapseApplied = true;
+    }
+
+    /// <summary>
+    /// Раскрывает ближайший свёрнутый раздел в заданном направлении и переносит выделение
+    /// на его первый (direction = 1) или последний (direction = -1) пункт
+    /// </summary>
+    /// <remarks>
+    /// Без этого свёрнутые по умолчанию разделы были бы недоступны со стрелок:
+    /// плоский список строится только из пунктов раскрытых разделов
+    /// </remarks>
+    private bool ExpandAdjacentSection(int direction)
+    {
+        if (active < 0 || active >= flat.Count)
+        {
+            return false;
+        }
+        var currentCode = flat[active].Code;
+        var currentGroup = FindGroupIndex(currentCode);
+        if (currentGroup < 0)
+        {
+            return false;
+        }
+        for (var index = currentGroup + direction; index >= 0 && index < groups.Count; index += direction)
+        {
+            if (!collapsed.Contains(groups[index].Title))
+            {
+                continue;
+            }
+            collapsed.Remove(groups[index].Title);
+            RefreshVisible();
+            if (!indexes.TryGetValue(currentCode, out var position))
+            {
+                return false;
+            }
+            active = Math.Clamp(position + direction, 0, flat.Count - 1);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Номер группы, в которой находится пункт с указанным кодом; -1, если не найден
+    /// </summary>
+    private int FindGroupIndex(string code)
+    {
+        for (var index = 0; index < groups.Count; index++)
+        {
+            if (groups[index].Items.Any(option => option.Code == code))
+            {
+                return index;
+            }
+        }
+        return -1;
     }
 }
