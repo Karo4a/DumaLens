@@ -4,6 +4,7 @@ using DumaLens.Web.Infrastructure;
 using DumaLens.Web.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 
 namespace DumaLens.Web;
 
@@ -24,6 +25,28 @@ public partial class Program
         // Стабильное имя приложения DataProtection: purpose не зависит от content root,
         // поэтому запуск через dotnet run, из папки bin или публикации не рвёт токены браузера
         builder.Services.AddDataProtection().SetApplicationName("DumaLens.Web");
+
+        // nginx — единственный вход (порт 5100 не публикуется), поэтому X-Forwarded-*
+        // можно доверять целиком: иначе схема запроса остаётся http, а в логах и в лимитах
+        // вместо адреса клиента оказывается адрес контейнера nginx
+        builder.Services.AddHttpContextAccessor();
+
+        // По умолчанию SecurePolicy = None, поэтому cookie уходила без Secure даже по https.
+        // SameAsRequest даёт Secure за прокси (схема восстанавливается из X-Forwarded-Proto),
+        // а на http-стенде и в тестовом хосте не роняет запрос, в отличие от Always
+        builder.Services.AddAntiforgery(options =>
+        {
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+        });
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownNetworks.Clear();
+            options.KnownProxies.Clear();
+            options.ForwardLimit = 1;
+        });
 
         var apiBaseUrl = builder.Configuration.GetValue<string>("ApiSettings:BaseUrl")
             ?? throw new InvalidOperationException("ApiSettings:BaseUrl is not configured");
@@ -79,6 +102,9 @@ public partial class Program
             app.UseHsts();
         }
 
+        // До остальных middleware: схема и IP клиента нужны antiforgery и логам
+        app.UseForwardedHeaders();
+
         // Редирект на HTTPS включается только при настроенном https-эндпоинте:
         // демо-комплект и http-профиль работают по HTTP, иначе middleware пишет
         // предупреждение "Failed to determine the https port for redirect"
@@ -102,7 +128,8 @@ public partial class Program
         var handler = new AuthDelegatingHandler(
             provider.GetRequiredService<IClientTokenStore>(),
             provider.GetRequiredService<IHttpClientFactory>(),
-            provider.GetRequiredService<RefreshLock>())
+            provider.GetRequiredService<RefreshLock>(),
+            provider.GetRequiredService<IHttpContextAccessor>())
         {
             InnerHandler = new SocketsHttpHandler
             {

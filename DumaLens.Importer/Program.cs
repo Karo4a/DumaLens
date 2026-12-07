@@ -15,7 +15,7 @@ using System.CommandLine;
 namespace DumaLens.Importer;
 
 /// <summary>
-/// CLI импорта данных: команды import-archive, verify, recalc-stats, restore-schema и crawl
+/// CLI импортёра: импорт архива, сверка с паспортом, обход живого сайта, служебные команды и миграции схемы
 /// </summary>
 internal class Program
 {
@@ -517,6 +517,40 @@ internal class Program
             }
         });
         root.AddCommand(createAdminCommand);
+
+        var migrateCommand = new Command("migrate", "Применить миграции EF Core без импорта данных (обновление схемы при выкатке)");
+        migrateCommand.SetHandler(async invocationContext =>
+        {
+            var cancellationToken = invocationContext.GetCancellationToken();
+            var connection = invocationContext.ParseResult.GetValueForOption(connectionOption);
+
+            try
+            {
+                var connectionString = ImporterHost.ResolveConnectionString(connection);
+                await using var provider = ImporterHost.BuildServiceProvider(connectionString, logFilePath: null);
+                await using var scope = provider.CreateAsyncScope();
+                var context = scope.ServiceProvider.GetRequiredService<DumaLensContext>();
+                // Наполненная база: индексы на больших таблицах строятся минутами, 30 с по умолчанию не годятся
+                context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+                var pending = (await context.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
+                Console.WriteLine(pending.Count == 0
+                    ? "Незавершённых миграций нет."
+                    : $"К применению: {pending.Count} ({string.Join(", ", pending)})");
+                await context.Database.MigrateAsync(cancellationToken);
+                Console.WriteLine("Схема обновлена.");
+                invocationContext.ExitCode = 0;
+            }
+            catch (OperationCanceledException)
+            {
+                invocationContext.ExitCode = 1;
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"migrate: {exception}");
+                invocationContext.ExitCode = 1;
+            }
+        });
+        root.AddCommand(migrateCommand);
 
         var dryRunOption = new Option<bool>("--dry-run", "Только показать совпадения правил и замер точности, без создания привязок");
         var maxBillsOption = new Option<int>("--max-bills", () => 0, "Ограничить число законопроектов (0 — все); для замера точности — 100");

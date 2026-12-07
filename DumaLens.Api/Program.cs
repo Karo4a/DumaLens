@@ -16,6 +16,7 @@ using DumaLens.Services.Contracts;
 using DumaLens.Services.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -218,6 +219,16 @@ public class Program
         });
         builder.Services.AddSingleton<IAuthorizationHandler, MinimumRoleHandler>();
         builder.Services.AddSingleton<IAuthorizationHandler, TemporaryPasswordHandler>();
+        // Api слушает только внутреннюю сеть (порт не публикуется, наружу смотрит nginx),
+        // поэтому заголовкам X-Forwarded-* можно доверять целиком: без этого лимиты
+        // считались по адресу Web-контейнера, то есть одним ведром на всех пользователей
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownNetworks.Clear();
+            options.KnownProxies.Clear();
+            options.ForwardLimit = 1;
+        });
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -235,7 +246,8 @@ public class Program
             options.AddPolicy(AuthController.ChangePasswordRateLimitPolicy, CreateFixedWindowPartition);
             return;
 
-            // Фиксированное окно на IP; политики логина и смены пароля — раздельные бюджеты
+            // Фиксированное окно на IP клиента: за прокси это X-Forwarded-For, который
+            // проставляет Web; политики логина и смены пароля — раздельные бюджеты
             static RateLimitPartition<string> CreateFixedWindowPartition(HttpContext httpContext)
             {
                 var authOptions = httpContext.RequestServices.GetRequiredService<AuthOptions>();
@@ -253,6 +265,9 @@ public class Program
         // Фоновая очистка утративших силу refresh-токенов (суточный таймер)
         builder.Services.AddHostedService<TokenCleanupBackgroundService>();
         var app = builder.Build();
+        // Первым в конвейере: схема и адрес клиента нужны редиректу на HTTPS, лимитам и логам,
+        // а за прокси без этого RemoteIpAddress остаётся адресом контейнера Web
+        app.UseForwardedHeaders();
         if (app.Environment.IsDevelopment())
         {
             app.UseSwagger();

@@ -27,20 +27,27 @@ public class AuthDelegatingHandler : DelegatingHandler
     private readonly IClientTokenStore tokenStore;
     private readonly IHttpClientFactory clientFactory;
     private readonly RefreshLock refreshLock;
+    private readonly IHttpContextAccessor httpContextAccessor;
 
     /// <summary>
     /// Конструктор
     /// </summary>
-    public AuthDelegatingHandler(IClientTokenStore tokenStore, IHttpClientFactory clientFactory, RefreshLock refreshLock)
+    public AuthDelegatingHandler(
+        IClientTokenStore tokenStore,
+        IHttpClientFactory clientFactory,
+        RefreshLock refreshLock,
+        IHttpContextAccessor httpContextAccessor)
     {
         this.tokenStore = tokenStore;
         this.clientFactory = clientFactory;
         this.refreshLock = refreshLock;
+        this.httpContextAccessor = httpContextAccessor;
     }
 
     /// <inheritdoc cref="DelegatingHandler.SendAsync"/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        ApplyClientAddress(request);
         if (IsAuthFlowPath(request.RequestUri))
         {
             return await base.SendAsync(request, cancellationToken);
@@ -61,6 +68,23 @@ public class AuthDelegatingHandler : DelegatingHandler
         var retry = await CloneRequestAsync(request);
         SetBearer(retry, newToken);
         return await base.SendAsync(retry, cancellationToken);
+    }
+
+    /// <summary>
+    /// Пробрасывает адрес клиента в Api: за прокси RemoteIpAddress там — адрес контейнера Web,
+    /// и лимиты логина считались бы одним ведром на всех пользователей. Внутри цепи Blazor
+    /// HttpContext отсутствует (запрос уже не HTTP), поэтому заголовок получают только
+    /// запросы этапа пререндера — остальные Api считает по адресу Web, как раньше
+    /// </summary>
+    private void ApplyClientAddress(HttpRequestMessage request)
+    {
+        var clientIp = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress;
+        if (clientIp is null)
+        {
+            return;
+        }
+        request.Headers.Remove("X-Forwarded-For");
+        request.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp.ToString());
     }
 
     private static bool IsAuthFlowPath(Uri? requestUri)

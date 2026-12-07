@@ -1,6 +1,7 @@
 ﻿using DumaLens.Web.Infrastructure;
 using DumaLens.Web.Services;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -141,9 +142,53 @@ public class AuthDelegatingHandlerTests
         refreshCalls.Should().Be(1, "гонка обновлений отозвала бы все сессии");
     }
 
-    private static HttpClient CreateClient(FakeTokenStore store, StubHandler inner, StubHandler refresh, RefreshLock? refreshLock = null)
+    /// <summary>
+    /// Адрес клиента пробрасывается в Api заголовком X-Forwarded-For: без него лимиты
+    /// логина считались бы по адресу контейнера Web, то есть одним ведром на всех
+    /// </summary>
+    [Fact]
+    public async Task RequestShouldForwardClientAddress()
     {
-        var handler = new AuthDelegatingHandler(store, new StubHttpClientFactory(refresh), refreshLock ?? new RefreshLock())
+        var store = new FakeTokenStore { Access = "token1" };
+        var inner = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        var accessor = CreateAccessor(IPAddress.Parse("203.0.113.7"));
+        using var client = CreateClient(store, inner, new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)), accessor: accessor);
+
+        await client.GetAsync("http://localhost/api/stats/overview");
+
+        inner.Requests[0].Headers.GetValues("X-Forwarded-For").Should().ContainSingle()
+            .Which.Should().Be("203.0.113.7");
+    }
+
+    /// <summary>
+    /// Внутри цепи Blazor HttpContext отсутствует: заголовок не добавляется, Api считает по адресу Web
+    /// </summary>
+    [Fact]
+    public async Task RequestWithoutHttpContextShouldNotForwardAddress()
+    {
+        var store = new FakeTokenStore { Access = "token1" };
+        var inner = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = CreateClient(store, inner, new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
+
+        await client.GetAsync("http://localhost/api/stats/overview");
+
+        inner.Requests[0].Headers.Contains("X-Forwarded-For").Should().BeFalse();
+    }
+
+    private static IHttpContextAccessor CreateAccessor(IPAddress address)
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = address;
+        return new HttpContextAccessor { HttpContext = context };
+    }
+
+    private static HttpClient CreateClient(FakeTokenStore store, StubHandler inner, StubHandler refresh, RefreshLock? refreshLock = null, IHttpContextAccessor? accessor = null)
+    {
+        var handler = new AuthDelegatingHandler(
+            store,
+            new StubHttpClientFactory(refresh),
+            refreshLock ?? new RefreshLock(),
+            accessor ?? new HttpContextAccessor())
         {
             InnerHandler = inner,
         };
