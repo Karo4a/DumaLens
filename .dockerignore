@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.git/
+**/TestResults/
+**/*.user
+publish/
+vote-master.zip
+*.zip
+*.log
+chat-export-*.json
+# Артефакты переноса образа, дампы и выгрузки: в контексте сборки не нужны
+*.tar.gz
+*.image
+*.dump
+Deploy/docker/data/
+Deploy/docker/backup-*/

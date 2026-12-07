@@ -4,6 +4,7 @@ chat-export-*.json
 
 # Archives
 *.zip
+*.tar.gz
 
 # Build results
 bin/
@@ -22,6 +23,18 @@ TestResults/
 UserSecrets/
 appsettings.Local.json
 *.pfx
+
+# Docker: в репозитории только шаблоны развёртывания; данные, дампы и секреты — нет
+Deploy/docker/*
+!Deploy/docker/Dockerfile
+!Deploy/docker/README.md
+!Deploy/docker/docker-compose.yml
+!Deploy/docker/nginx.conf.template
+!Deploy/docker/.env.example
+!Deploy/docker/trim-archive.py
+
+# Deployment secrets
+.env
 
 # Logs
 *.log
