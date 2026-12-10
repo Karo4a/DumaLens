@@ -79,6 +79,8 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
 .icon-menu-list button { display:block; width:100%; padding:6px 10px; border:0; border-radius:6px; background:none; color:var(--text); font:inherit; font-size:13.5px; text-align:left; cursor:pointer; }
 .icon-menu-list button:hover { background:var(--accent-soft); }
 .export-hint { color:var(--muted); font-size:12.5px; }
+.export-progress { color:var(--muted); font-size:12.5px; }
+.icon-menu-list button:disabled { color:var(--muted); cursor:default; background:none; }
 .export-hint a { color:var(--accent); }
 .hint { color:var(--muted); font-size:12.5px; }
 .field-hint { color:var(--muted); font-size:12px; }

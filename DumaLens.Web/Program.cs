@@ -25,6 +25,8 @@ public partial class Program
         // Стабильное имя приложения DataProtection: purpose не зависит от content root,
         // поэтому запуск через dotnet run, из папки bin или публикации не рвёт токены браузера
         builder.Services.AddDataProtection().SetApplicationName("DumaLens.Web");
+        // Экспорт пишется во временный файл и отдаётся одноразовой ссылкой: мегабайты не идут через цепь
+        builder.Services.AddSingleton<ExportDownloadStore>();
 
         // nginx — единственный вход (порт 5100 не публикуется), поэтому X-Forwarded-*
         // можно доверять целиком: иначе схема запроса остаётся http, а в логах и в лимитах
@@ -117,6 +119,35 @@ public partial class Program
         app.UseAntiforgery();
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
+
+        // Скачивание файла экспорта: ключ одноразовый и живёт ограниченное время,
+        // поэтому Bearer-токен пользователя здесь не нужен и запрос идёт мимо цепи
+        app.MapGet("/downloads/{key}", (string key, ExportDownloadStore store, HttpContext context) =>
+        {
+            if (!store.TryTake(key, out var entry))
+            {
+                return Results.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.OnCompleted(() =>
+            {
+                // Оборванная загрузка не расходует ссылку: запись возвращается до истечения срока,
+                // иначе файл на плохой сети приходится экспортировать заново
+                if (context.RequestAborted.IsCancellationRequested)
+                {
+                    store.Return(key, entry);
+                }
+                else
+                {
+                    store.Delete(entry.Path);
+                }
+
+                return Task.CompletedTask;
+            });
+            return Results.File(entry.Path, entry.ContentType, entry.FileName);
+        });
+
         app.Run();
     }
 

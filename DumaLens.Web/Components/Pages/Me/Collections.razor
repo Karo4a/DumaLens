@@ -1,4 +1,5 @@
 ﻿@page "/me/collections"
+@using DumaLens.Web.Infrastructure
 @using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Мои коллекции — DumaLens</PageTitle>
@@ -74,8 +75,8 @@
                         {
                             <button type="button" class="btn-ghost" @onclick="StartCollectionEdit">Изменить</button>
                         }
-                        <button type="button" class="btn-link" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
-                        <button type="button" class="btn-link" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
+                        <button type="button" class="btn-link" disabled="@exporting" @onclick='() => ExportAsync("csv")'>Экспорт CSV</button>
+                        <button type="button" class="btn-link" disabled="@exporting" @onclick='() => ExportAsync("json")'>Экспорт JSON</button>
                         <button type="button" class="btn-link danger" @onclick="AskDeleteCollection">Удалить коллекцию</button>
                     </div>
                 </div>
@@ -167,6 +168,9 @@
     private IJSRuntime JS { get; set; } = default!;
 
     [Inject]
+    private ExportDownloadStore Downloads { get; set; } = default!;
+
+    [Inject]
     private NavigationManager Nav { get; set; } = default!;
 
     private List<CollectionApiModel> collections = [];
@@ -179,6 +183,7 @@
     private string editDescription = string.Empty;
     private string? error;
     private string? message;
+    private bool exporting;
     private bool confirmDeleteCollection;
     private CollectionItemApiModel? pendingRemoval;
     private readonly Dictionary<string, string> createErrors = new(StringComparer.OrdinalIgnoreCase);
@@ -482,19 +487,24 @@
 
     private async Task ExportAsync(string format)
     {
-        if (selected == null)
+        if (selected == null || exporting)
         {
             return;
         }
         error = null;
+        exporting = true;
+        StateHasChanged();
         try
         {
+            // Файл пишется во временный файл: через цепь SignalR байты не проходят
+            await using var writer = Downloads.CreateWriter();
             using var file = await Me.ExportCollectionAsync(selected.Id, format);
-            using var stream = new MemoryStream();
-            await file.Stream.CopyToAsync(stream);
+            await file.Stream.CopyToAsync(writer.Stream);
             var fileName = GetFileName(file, $"collection.{format}");
-            var contentType = format == "json" ? "application/json" : "text/csv";
-            await JS.InvokeVoidAsync("dlDownloadFile", fileName, contentType, Convert.ToBase64String(stream.ToArray()));
+            var contentType = GetContentType(file, format);
+            var key = writer.Publish(fileName, contentType);
+            // Ссылка строится от BaseUri: приложение может стоять под префиксом пути
+            await JS.InvokeVoidAsync("dlDownloadUrl", Nav.ToAbsoluteUri("downloads/" + key).ToString());
         }
         catch (ApiException<ApiValidationExceptionDetail> ex)
         {
@@ -512,10 +522,36 @@
         {
             error = "Сервис недоступен.";
         }
+        catch (IOException)
+        {
+            error = "Не удалось получить файл экспорта.";
+        }
         catch (TaskCanceledException)
         {
             error = "Сервис недоступен.";
         }
+        catch (JSException)
+        {
+            error = "Не удалось начать скачивание файла.";
+        }
+        finally
+        {
+            exporting = false;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// MIME-тип из ответа Api (там указана кодировка); запасное значение — по формату
+    /// </summary>
+    private static string GetContentType(FileResponse file, string format)
+    {
+        if (file.Headers.TryGetValue("Content-Type", out var values) && values.FirstOrDefault() is { Length: > 0 } contentType)
+        {
+            return contentType;
+        }
+
+        return format == "json" ? "application/json; charset=utf-8" : "text/csv; charset=utf-8";
     }
 
     /// <summary>

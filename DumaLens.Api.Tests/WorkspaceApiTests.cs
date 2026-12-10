@@ -170,7 +170,13 @@ public class WorkspaceApiTests
         var export = await client.GetWithBearer("/api/votes/export?format=csv&billNumber=500091-8", ownerToken);
         export.StatusCode.Should().Be(HttpStatusCode.OK);
         export.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        export.Content.Headers.ContentDisposition!.FileNameStar.Should().EndWith(".csv");
+        export.Headers.CacheControl!.NoStore.Should().BeTrue("файл с данными пользователя не кешируется");
         (await export.Content.ReadAsStringAsync()).Should().Contain("Экспертная важность");
+        // JSON пишется в тело ответа через буфер: синхронный сброс писателя Kestrel на теле ответа запрещает
+        var exportJson = await client.GetWithBearer("/api/votes/export?format=json&billNumber=500091-8", ownerToken);
+        exportJson.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await exportJson.Content.ReadAsStringAsync()).Should().Contain("factionStats");
         (await client.GetWithBearer("/api/votes/export?format=xml", ownerToken)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
 }

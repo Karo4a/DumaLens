@@ -140,10 +140,14 @@
                                 </svg>
                             </summary>
                             <div class="icon-menu-list">
-                                <button type="button" @onclick='() => ExportAsync("csv")'>CSV</button>
-                                <button type="button" @onclick='() => ExportAsync("json")'>JSON</button>
+                                <button type="button" disabled="@exporting" @onclick='() => ExportAsync("csv")'>CSV</button>
+                                <button type="button" disabled="@exporting" @onclick='() => ExportAsync("json")'>JSON</button>
                             </div>
                         </details>
+                        @if (exporting)
+                        {
+                            <span class="export-progress" role="status">Готовим файл…</span>
+                        }
                     </div>
                 </Authorized>
                 <NotAuthorized>

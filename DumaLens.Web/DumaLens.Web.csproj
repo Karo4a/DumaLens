@@ -3,4 +3,9 @@
     <ProjectReference Include="..\DumaLens.Api.Client\DumaLens.Api.Client.csproj" />
     <ProjectReference Include="..\DumaLens.Api.Models\DumaLens.Api.Models.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- Тесты проверяют хранилище в собственных каталогах и с коротким сроком жизни файлов -->
+    <InternalsVisibleTo Include="DumaLens.Web.Tests" />
+  </ItemGroup>
 </Project>

@@ -5,6 +5,7 @@ using DumaLens.Services.Contracts;
 using DumaLens.Services.Contracts.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace DumaLens.Api.Controllers;
 
@@ -49,21 +50,35 @@ public class VotesController : ControllerBase
     /// <summary>
     /// Экспорт выборки поиска в CSV или JSON (Пользователь; лимит строк — конфигурация)
     /// </summary>
+    /// <remarks>
+    /// Файл пишется в тело ответа порциями: выборка на 10 000 строк (десятки мегабайт) не собирается
+    /// в памяти целиком — иначе экспорт падает по лимиту памяти контейнера Api. Число строк и лимит
+    /// проверяются до первой записи в тело, чтобы ошибка 422 уходила обычным ответом.
+    /// </remarks>
     /// <param name="request">Те же фильтры, что у поиска</param>
     /// <param name="format">Формат: csv (по умолчанию) или json</param>
     /// <param name="cancellationToken">Токен отмены</param>
     [Authorize]
     [HttpGet("export")]
-    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiValidationExceptionDetail), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Export([FromQuery] SearchVotesRequestApiModel request, [FromQuery] string? format, CancellationToken cancellationToken)
     {
-        var file = await exportService.ExportSearch(
-            mapper.Map<VoteSearchQueryModel>(request),
-            format ?? "csv",
-            cancellationToken);
-        return File(file.Content, file.ContentType, file.FileName);
+        var query = mapper.Map<VoteSearchQueryModel>(request);
+        // План проверяет формат и лимит строк до первой записи в тело: 422 не превращается в обрыв ответа.
+        // Он же несёт число строк, поэтому запись файла не считает выборку повторно
+        var plan = await exportService.PrepareSearchExport(query, format ?? "csv", cancellationToken);
+        Response.ContentType = plan.ContentType;
+        // Файл собирается на каждый запрос и содержит данные пользователя: кешировать его нельзя
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+        {
+            FileNameStar = plan.FileName,
+        }.ToString();
+        await exportService.WriteSearchExport(plan, Response.Body, cancellationToken);
+        await Response.Body.FlushAsync(cancellationToken);
+        return new EmptyResult();
     }
 
     /// <summary>

@@ -135,7 +135,8 @@ public class VoteReadRepository : IVoteReadRepository, IRepositoryAnchor
         {
             query = ApplyFactionCondition(query, stats, condition);
         }
-        var totalCount = await query.CountAsync(cancellationToken);
+        // Порционный экспорт уже знает размер выборки: COUNT по всему фильтру на каждую порцию не нужен
+        var totalCount = spec.SkipCount ? 0 : await query.CountAsync(cancellationToken);
         var branchSummary = spec.SummaryTopLevelBranch
             ? await BuildBranchSummary(query, branches, cancellationToken)
             : [];

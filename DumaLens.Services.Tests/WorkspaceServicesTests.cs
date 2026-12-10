@@ -239,7 +239,7 @@ public sealed class WorkspaceServicesTests : DumaLensContextInMemory
     }
 
     /// <summary>
-    /// Экспорт выборки и коллекции в CSV/JSON; лимит строк — ошибка валидации с предложением сузить фильтр
+    /// Экспорт выборки и коллекции в CSV/JSON: файл пишется потоком порциями, лимит строк — ошибка валидации
     /// </summary>
     [Fact]
     public async Task ExportShouldProduceCsvAndJsonAndEnforceLimit()
@@ -264,18 +264,50 @@ public sealed class WorkspaceServicesTests : DumaLensContextInMemory
         var collection = await collectionService.Create(new CreateCollectionModel { Name = "Экспорт" }, owner, CancellationToken.None);
         await collectionService.AddItem(collection.Id, new AddCollectionItemModel { ItemType = "vote", ItemKey = first.SiteId.ToString() }, owner, CancellationToken.None);
 
-        var csv = await exportService.ExportSearch(new VoteSearchQueryModel(), "csv", CancellationToken.None);
-        csv.FileName.Should().EndWith(".csv");
-        csv.Content.Take(3).Should().Equal(Encoding.UTF8.GetPreamble());
-        var csvText = Encoding.UTF8.GetString(csv.Content);
+        // Экспорт поиска пишется в поток порциями: файл не собирается в памяти целиком
+        var csvPlan = await exportService.PrepareSearchExport(new VoteSearchQueryModel(), "csv", CancellationToken.None);
+        csvPlan.FileName.Should().StartWith("votes-").And.EndWith(".csv");
+        csvPlan.ContentType.Should().Be("text/csv; charset=utf-8");
+        csvPlan.TotalCount.Should().Be(2, "размер выборки известен до записи файла");
+        using var csvStream = new MemoryStream();
+        await exportService.WriteSearchExport(csvPlan, csvStream, CancellationToken.None);
+        var csvBytes = csvStream.ToArray();
+        csvBytes.Take(3).Should().Equal(Encoding.UTF8.GetPreamble());
+        var csvText = Encoding.UTF8.GetString(csvBytes);
         csvText.Should().Contain("Экспертная важность").And.Contain("Теги").And.Contain("Первое голосование").And.Contain("6.5");
 
-        var json = await exportService.ExportSearch(new VoteSearchQueryModel(), "json", CancellationToken.None);
-        using var document = JsonDocument.Parse(json.Content);
+        var jsonPlan = await exportService.PrepareSearchExport(new VoteSearchQueryModel(), "json", CancellationToken.None);
+        using var jsonStream = new MemoryStream();
+        await exportService.WriteSearchExport(jsonPlan, jsonStream, CancellationToken.None);
+        using var document = JsonDocument.Parse(jsonStream.ToArray());
         document.RootElement.GetArrayLength().Should().Be(2);
         document.RootElement[0].GetProperty("title").GetString().Should().Be("Второе голосование");
         document.RootElement[0].GetProperty("tags").ValueKind.Should().Be(JsonValueKind.Array);
         document.RootElement[0].GetProperty("factionStats").ValueKind.Should().Be(JsonValueKind.Array);
+
+        // Порции читаются по номеру страницы: вторая порция начинается со следующей строки выборки
+        var firstChunk = await searchService.ExportChunk(csvPlan, 1, 1, CancellationToken.None);
+        var secondChunk = await searchService.ExportChunk(csvPlan, 2, 1, CancellationToken.None);
+        firstChunk.Should().ContainSingle().Which.Title.Should().Be("Второе голосование");
+        secondChunk.Should().ContainSingle().Which.Title.Should().Be("Первое голосование");
+
+        // Разбиение на порции не меняет файл: CSV совпадает побайтно, JSON — по составу строк
+        IExportService chunked = new ExportService(
+            searchService,
+            collectionService,
+            new ExportOptions { MaxRows = 100, ChunkSize = 1 },
+            clock);
+        var chunkedPlan = await chunked.PrepareSearchExport(new VoteSearchQueryModel(), "csv", CancellationToken.None);
+        using var chunkedCsv = new MemoryStream();
+        await chunked.WriteSearchExport(chunkedPlan, chunkedCsv, CancellationToken.None);
+        Encoding.UTF8.GetString(chunkedCsv.ToArray()).Should().Be(csvText);
+
+        var chunkedJsonPlan = await chunked.PrepareSearchExport(new VoteSearchQueryModel(), "json", CancellationToken.None);
+        using var chunkedJson = new MemoryStream();
+        await chunked.WriteSearchExport(chunkedJsonPlan, chunkedJson, CancellationToken.None);
+        using var chunkedDocument = JsonDocument.Parse(chunkedJson.ToArray());
+        chunkedDocument.RootElement.GetArrayLength().Should().Be(2, "порции склеиваются в один массив без дублей и потерь");
+        chunkedDocument.RootElement[1].GetProperty("title").GetString().Should().Be("Первое голосование");
 
         var collectionCsv = await exportService.ExportCollection(collection.Id, "csv", owner, CancellationToken.None);
         Encoding.UTF8.GetString(collectionCsv.Content).Should().Contain("Первое голосование");
@@ -284,11 +316,17 @@ public sealed class WorkspaceServicesTests : DumaLensContextInMemory
         collectionDocument.RootElement[0].GetProperty("itemType").GetString().Should().Be("vote");
         await FluentActions.Awaiting(() => exportService.ExportCollection(collection.Id, "csv", Guid.NewGuid(), CancellationToken.None))
             .Should().ThrowAsync<DumaLensNotFoundException>();
-        await FluentActions.Awaiting(() => exportService.ExportSearch(new VoteSearchQueryModel(), "xml", CancellationToken.None))
+        await FluentActions.Awaiting(() => exportService.PrepareSearchExport(new VoteSearchQueryModel(), "xml", CancellationToken.None))
+            .Should().ThrowAsync<DumaLensValidationException>();
+        // План, собранный в обход подготовки, при записи всё равно проверяет формат
+        var brokenPlan = await exportService.PrepareSearchExport(new VoteSearchQueryModel(), "csv", CancellationToken.None);
+        brokenPlan.Format = "xml";
+        await FluentActions.Awaiting(() => exportService.WriteSearchExport(brokenPlan, Stream.Null, CancellationToken.None))
             .Should().ThrowAsync<DumaLensValidationException>();
 
+        // Лимит строк проверяется при подготовке: до записи тела ответа клиент получает 422
         IExportService limited = new ExportService(searchService, collectionService, new ExportOptions { MaxRows = 1 }, clock);
-        await FluentActions.Awaiting(() => limited.ExportSearch(new VoteSearchQueryModel(), "csv", CancellationToken.None))
+        await FluentActions.Awaiting(() => limited.PrepareSearchExport(new VoteSearchQueryModel(), "csv", CancellationToken.None))
             .Should().ThrowAsync<DumaLensValidationException>();
     }
 }

@@ -5,15 +5,10 @@ using System.Text;
 namespace DumaLens.Api.Client;
 
 /// <summary>
-/// Файл, полученный от эндпоинта экспорта
+/// Метаданные файла, полученного от эндпоинта экспорта (содержимое пишется сразу в целевой поток)
 /// </summary>
 public class ExportFileResult
 {
-    /// <summary>
-    /// Содержимое файла
-    /// </summary>
-    public byte[] Content { get; set; } = [];
-
     /// <summary>
     /// Имя файла из заголовка Content-Disposition (либо значение по умолчанию)
     /// </summary>
@@ -56,7 +51,7 @@ public partial interface IVotesClient
     Task<VoteSearchResultApiModel> SearchWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, double? minExpertImportance, string? sort, int? page, int? pageSize, IEnumerable<FactionConditionRequestApiModel>? factionConditions, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Экспорт выборки поиска с индексной сериализацией фракционных условий
+    /// Экспорт выборки поиска с индексной сериализацией фракционных условий: тело ответа пишется в поток
     /// </summary>
     /// <param name="q">Текстовый запрос</param>
     /// <param name="convocation">Номер созыва</param>
@@ -75,9 +70,10 @@ public partial interface IVotesClient
     /// <param name="sort">Сортировка</param>
     /// <param name="factionConditions">Фракционные условия</param>
     /// <param name="format">Формат: csv или json</param>
+    /// <param name="target">Поток, в который пишется содержимое файла</param>
     /// <param name="cancellationToken">Токен отмены</param>
-    /// <returns>Содержимое файла экспорта</returns>
-    Task<ExportFileResult> ExportWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, double? minExpertImportance, string? sort, IEnumerable<FactionConditionRequestApiModel>? factionConditions, string format, CancellationToken cancellationToken = default);
+    /// <returns>Имя и MIME-тип файла</returns>
+    Task<ExportFileResult> ExportWithConditionsToStreamAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, double? minExpertImportance, string? sort, IEnumerable<FactionConditionRequestApiModel>? factionConditions, string format, Stream target, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -126,7 +122,11 @@ public partial class VotesClient
     /// <summary>
     /// Экспорт выборки поиска: те же фильтры и индексная сериализация фракционных условий
     /// </summary>
-    public async Task<ExportFileResult> ExportWithConditionsAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, double? minExpertImportance, string? sort, IEnumerable<FactionConditionRequestApiModel>? factionConditions, string format, CancellationToken cancellationToken = default)
+    /// <remarks>
+    /// Тело ответа перекладывается в поток <paramref name="target"/>: файл на 10 000 строк (десятки мегабайт)
+    /// не собирается в памяти и не проходит через цепь SignalR.
+    /// </remarks>
+    public async Task<ExportFileResult> ExportWithConditionsToStreamAsync(string? q, int? convocation, DateTimeOffset? dateFrom, DateTimeOffset? dateTo, string? billNumber, string? stage, string? outcome, string? legalBranch, int? thematicBlock, IEnumerable<string>? tags, string? tagsMode, string? tagAspect, string? summary, double? minExpertImportance, string? sort, IEnumerable<FactionConditionRequestApiModel>? factionConditions, string format, Stream target, CancellationToken cancellationToken = default)
     {
         var url = BuildUrl(q, convocation, dateFrom, dateTo, billNumber, stage, outcome, legalBranch, thematicBlock, tags, tagsMode, tagAspect, summary, minExpertImportance, sort, null, null, factionConditions, format);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(url, UriKind.RelativeOrAbsolute));
@@ -151,16 +151,19 @@ public partial class VotesClient
                 throw new ApiException("The HTTP status code of the response was not expected (" + status.ToString(CultureInfo.InvariantCulture) + ").", status, responseData, headers, null);
             }
 
-            var content = response.Content == null
-                ? []
-                : await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            if (response.Content != null)
+            {
+                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+                await target.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             var contentType = response.Content?.Headers.ContentType?.MediaType ?? "application/octet-stream";
             var fileName = response.Content?.Headers.ContentDisposition?.FileNameStar
                 ?? response.Content?.Headers.ContentDisposition?.FileName?.Trim('"')
                 ?? $"export.{format}";
             return new ExportFileResult
             {
-                Content = content,
                 ContentType = contentType,
                 FileName = fileName,
             };

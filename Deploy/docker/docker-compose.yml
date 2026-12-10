@@ -12,6 +12,9 @@ x-app-env: &app-env
   TZ: ${TZ:-Europe/Moscow}
   # EF Core по умолчанию пишет каждый SQL с параметрами (логины, e-mail) в stdout контейнера
   Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+  # Лимит строк и размер порции экспорта CSV/JSON (см. «Память и экспорт» в README)
+  Export__MaxRows: ${EXPORT_MAX_ROWS:-10000}
+  Export__ChunkSize: ${EXPORT_CHUNK_SIZE:-1000}
 
 services:
   db:

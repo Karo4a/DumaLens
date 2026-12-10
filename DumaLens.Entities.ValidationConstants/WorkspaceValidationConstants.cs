@@ -46,6 +46,21 @@ public static class WorkspaceValidationConstants
     public const int ExportMaxRowsLimit = 100_000;
 
     /// <summary>
+    /// Размер порции строк потокового экспорта по умолчанию (один запрос к БД на порцию)
+    /// </summary>
+    public const int ExportChunkSizeDefault = 1000;
+
+    /// <summary>
+    /// Наименьший допустимый размер порции строк экспорта
+    /// </summary>
+    public const int ExportChunkSizeMin = 1;
+
+    /// <summary>
+    /// Наибольший допустимый размер порции строк экспорта
+    /// </summary>
+    public const int ExportChunkSizeMax = 10_000;
+
+    /// <summary>
     /// Токен формата экспорта CSV
     /// </summary>
     public const string ExportFormatCsv = "csv";

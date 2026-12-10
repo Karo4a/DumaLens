@@ -1,5 +1,6 @@
 ﻿using DumaLens.Api.Client;
 using DumaLens.Web.Components.Shared;
+using DumaLens.Web.Infrastructure;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
@@ -39,6 +40,9 @@ public partial class Search : ComponentBase, IDisposable
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
+    [Inject]
+    private ExportDownloadStore Downloads { get; set; } = default!;
+
     private IReadOnlyList<FactionApiModel> factions = [];
     private IReadOnlyList<ConvocationApiModel> convocations = [];
     private IReadOnlyList<ClassifierSectionApiModel> legalBranches = [];
@@ -67,6 +71,7 @@ public partial class Search : ComponentBase, IDisposable
     private bool loading = true;
     private string? error;
     private List<string> errorDetails = [];
+    private bool exporting;
     private string? warning;
     private bool summaryExpanded;
     private double? pendingCollapseHeight;
@@ -425,14 +430,22 @@ public partial class Search : ComponentBase, IDisposable
     /// <summary>
     /// Экспорт текущей выборки в CSV/JSON (фракционные условия передаются индексно, как в поиске)
     /// </summary>
+    /// <remarks>
+    /// Файл пишется во временный файл на диске, браузер забирает его по одноразовой ссылке:
+    /// выборка на 10 000 строк (десятки мегабайт) не проходит через цепь SignalR и не занимает память процесса Web.
+    /// </remarks>
     private async Task ExportAsync(string format)
     {
-        if (!ValidateMinImportance())
+        if (exporting || !ValidateMinImportance())
         {
             return;
         }
+
         error = null;
         errorDetails = [];
+        exporting = true;
+        // Обработчик рисуется только по завершении: состояние «Готовим файл…» нужно показать сразу
+        StateHasChanged();
         try
         {
             var requestConditions = conditions
@@ -445,7 +458,8 @@ public partial class Search : ComponentBase, IDisposable
                     Basis = c.Basis,
                 })
                 .ToList();
-            var file = await Votes.ExportWithConditionsAsync(
+            await using var writer = Downloads.CreateWriter();
+            var file = await Votes.ExportWithConditionsToStreamAsync(
                 NullIfEmpty(q),
                 convocation,
                 ParseDate(dateFrom),
@@ -462,12 +476,11 @@ public partial class Search : ComponentBase, IDisposable
                 ParseMinImportance(),
                 sort,
                 requestConditions.Count > 0 ? requestConditions : null,
-                format);
-            await JS.InvokeVoidAsync(
-                "dlDownloadFile",
-                file.FileName,
-                file.ContentType,
-                Convert.ToBase64String(file.Content));
+                format,
+                writer.Stream);
+            var key = writer.Publish(file.FileName, file.ContentType);
+            // Ссылка строится от BaseUri: приложение может стоять под префиксом пути
+            await JS.InvokeVoidAsync("dlDownloadUrl", Nav.ToAbsoluteUri("downloads/" + key).ToString());
         }
         catch (ApiException<ApiValidationExceptionDetail> ex)
         {
@@ -478,6 +491,10 @@ public partial class Search : ComponentBase, IDisposable
         {
             error = ApiErrorText.Describe(ex);
         }
+        catch (IOException)
+        {
+            error = "Не удалось получить файл экспорта.";
+        }
         catch (HttpRequestException)
         {
             error = "Сервис поиска недоступен.";
@@ -485,6 +502,15 @@ public partial class Search : ComponentBase, IDisposable
         catch (TaskCanceledException)
         {
             error = "Сервис поиска недоступен.";
+        }
+        catch (JSException)
+        {
+            error = "Не удалось начать скачивание файла.";
+        }
+        finally
+        {
+            exporting = false;
+            StateHasChanged();
         }
     }
 

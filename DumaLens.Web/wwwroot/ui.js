@@ -301,20 +301,15 @@ window.dlReplaceUrl = function (url) {
     window.history.replaceState(null, '', url);
 };
 
-// Скачивание файла, полученного Blazor-сервером (экспорт CSV/JSON)
-window.dlDownloadFile = function (fileName, contentType, base64) {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-    }
-    const blob = new Blob([bytes], { type: contentType || 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
+// Скачивание файла экспорта по одноразовой ссылке сервера: байты не проходят через цепь SignalR.
+// Атрибут download обязателен: без него браузер уходит со страницы, если по ссылке пришёл не файл,
+// а ошибка (ключ истёк или уже использован) — цепь Blazor гибнет вместе с фильтрами в адресной строке.
+window.dlDownloadUrl = function (url) {
     const link = document.createElement('a');
     link.href = url;
-    link.download = fileName || 'export';
+    link.download = '';
+    link.rel = 'noopener';
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 };

@@ -58,17 +58,19 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
         return mapper.Map<VoteSearchResultModel>(page);
     }
 
-    async Task<VoteSearchExportModel> IVoteSearchService.Export(VoteSearchQueryModel query, int maxRows, CancellationToken cancellationToken)
+    async Task<int> IVoteSearchService.ExportCount(VoteSearchQueryModel query, int maxRows, CancellationToken cancellationToken)
     {
         await validateService.Validate(query, cancellationToken);
         var spec = await BuildSpec(query, cancellationToken);
         if (spec == null)
         {
-            return new VoteSearchExportModel();
+            return 0;
         }
-        // Одна страница на весь лимит: на одну строку больше, чтобы отличить «ровно лимит» от «больше лимита»
+        // Нужен только счётчик совпадений: одной строки выдачи достаточно,
+        // сводка по разделам отрасли в счётный запрос не входит
         spec.Page = 1;
-        spec.PageSize = maxRows + 1;
+        spec.PageSize = 1;
+        spec.SummaryTopLevelBranch = false;
         var page = await voteReadRepository.Search(spec, cancellationToken);
         if (page.TotalCount > maxRows)
         {
@@ -76,12 +78,28 @@ public class VoteSearchService : IVoteSearchService, IServiceAnchor
                 nameof(query.PageSize),
                 $"Выборка содержит {page.TotalCount} строк — больше лимита экспорта ({maxRows}). Сузьте фильтр.")]);
         }
-        await AttachTags(page.Items, cancellationToken);
-        return new VoteSearchExportModel
+        return page.TotalCount;
+    }
+
+    async Task<IReadOnlyCollection<VoteSearchItemModel>> IVoteSearchService.ExportChunk(VoteSearchExportPlanModel plan, int pageNumber, int pageSize, CancellationToken cancellationToken)
+    {
+        if (pageNumber < 1 || pageSize <= 0)
         {
-            TotalCount = page.TotalCount,
-            Items = mapper.Map<IReadOnlyCollection<VoteSearchItemModel>>(page.Items),
-        };
+            return [];
+        }
+        // План уже прошёл валидацию и подсчёт строк: порция читается без COUNT и без сводки по отрасли
+        var spec = await BuildSpec(plan.Query, cancellationToken);
+        if (spec == null)
+        {
+            return [];
+        }
+        spec.Page = pageNumber;
+        spec.PageSize = pageSize;
+        spec.SummaryTopLevelBranch = false;
+        spec.SkipCount = true;
+        var page = await voteReadRepository.Search(spec, cancellationToken);
+        await AttachTags(page.Items, cancellationToken);
+        return mapper.Map<IReadOnlyCollection<VoteSearchItemModel>>(page.Items);
     }
 
     /// <summary>

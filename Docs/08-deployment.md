@@ -140,6 +140,14 @@ SDK содержит собственный MSBuild (для ветки 8.0.4xx �
    `import-sozd --number 500091-8 --max-cards 1 --allow-disallowed-robots`;
    ускоренный прогон — `--workers 4` (пауза действует на каждого загрузчика).
 
+6. Экспорт CSV/JSON: Web пишет выгрузку во временный каталог
+   (`Path.GetTempPath()/dumalens-exports` — на Windows `%TEMP%\dumalens-exports`,
+   на Linux `/tmp/dumalens-exports`) и отдаёт браузеру одноразовую ссылку
+   `/downloads/{key}`. Каталог ограничен 32 файлами и 512 МБ, файл живёт 10 минут;
+   на диске хоста Web нужен запас не меньше этого лимита, диску Api — нет
+   (Api пишет ответ потоком, не собирая файл). Ограничить объём порции можно
+   настройкой `Export__ChunkSize` (по умолчанию 1000 строк).
+
 Отличия среды Production от Development: у Api нет Swagger UI и отказ запуска
 без `Auth__SigningKey`; у Web — страница `/Error` вместо детальных ошибок и HSTS
 (при https-эндпоинте). Ключ подписи и параметры секции `Auth` — ниже и в
