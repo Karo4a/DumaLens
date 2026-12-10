@@ -505,7 +505,7 @@ public partial class Search : ComponentBase, IDisposable
         }
         catch (JSException)
         {
-            error = "Не удалось начать скачивание файла.";
+            error = "Не удалось начать скачивание файла. Обновите страницу и повторите экспорт.";
         }
         finally
         {

@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@inject DumaLens.Web.Infrastructure.StaticAssets Assets
+<!DOCTYPE html>
 <html lang="ru">
 
 <head>
@@ -9,10 +10,11 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="theme-color" content="#f6f8fa" />
-    <link rel="stylesheet" href="app.css" />
-    <link rel="stylesheet" href="DumaLens.Web.styles.css" />
-    <script src="theme.js"></script>
-    <script src="ui.js"></script>
+    @* Версия в адресе: после выкатки браузер не должен смешивать новый код со старым ui.js *@
+    <link rel="stylesheet" href="app.css?v=@Assets.Version" />
+    <link rel="stylesheet" href="DumaLens.Web.styles.css?v=@Assets.Version" />
+    <script src="theme.js?v=@Assets.Version"></script>
+    <script src="ui.js?v=@Assets.Version"></script>
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 

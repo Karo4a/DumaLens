@@ -27,6 +27,8 @@ public partial class Program
         builder.Services.AddDataProtection().SetApplicationName("DumaLens.Web");
         // Экспорт пишется во временный файл и отдаётся одноразовой ссылкой: мегабайты не идут через цепь
         builder.Services.AddSingleton<ExportDownloadStore>();
+        // Метка версии собственных ассетов: старый ui.js в кэше браузера ломает JS-интероп после выкатки
+        builder.Services.AddSingleton<StaticAssets>();
 
         // nginx — единственный вход (порт 5100 не публикуется), поэтому X-Forwarded-*
         // можно доверять целиком: иначе схема запроса остаётся http, а в логах и в лимитах
@@ -115,7 +117,12 @@ public partial class Program
         {
             app.UseHttpsRedirection();
         }
-        app.UseStaticFiles();
+        // Собственные ассеты подключены по фиксированным именам: без обязательной ревалидации
+        // браузер может отдать старый ui.js новому коду (JS-интероп падает на несуществующей функции)
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
+        });
         app.UseAntiforgery();
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
